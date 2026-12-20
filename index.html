@@ -23,7 +23,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 120px}
 .note{color:var(--mut);font-size:14px;margin:0}
 .tok{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c,#888);color:#fff;font:15px "Black Han Sans";border:2px solid #fff;flex:none}
-.face{display:inline-grid;place-items:center;width:var(--s,30px);height:var(--s,30px);border-radius:50%;background:var(--c,#888);border:2px solid #fff;flex:none;overflow:hidden}.face img{width:92%;height:92%;object-fit:contain;display:block}
+.face{display:inline-grid;place-items:center;width:var(--s,30px);height:var(--s,30px);border-radius:50%;background:#fff;border:max(3px,calc(var(--s,30px)*.11)) solid var(--c,#888);box-shadow:0 0 0 1.5px #fff;flex:none;overflow:hidden}.face img{width:100%;height:100%;object-fit:cover;display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -38,7 +38,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 </style>
 <header class="top">
   <div><h1>윷놀이 <b>한마당</b></h1><p>2~6명 · 각자 폰으로 · 개인전과 편윷</p></div>
-  <div class="pill" id="pill" hidden><span class="code" id="pillCode"></span><button id="menuBtn">메뉴</button></div>
+  <div class="pill" id="pill" hidden><span class="code" id="pillCode"></span><button class="chatb" id="chatBtn" hidden>채팅<span class="badge" hidden></span></button><button id="menuBtn">메뉴</button></div>
 </header>
 
 <style>
@@ -56,13 +56,32 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .rooms small{color:var(--mut);font-size:13px}
 .rooms button{flex:none;padding:0 14px}
 .rooms .empty{color:var(--mut);font-size:14px;background:none;padding:4px 0}
+.acct{display:grid;gap:8px;background:#0d1326;border:1px solid var(--line);border-radius:14px;padding:12px}
+.acct form{display:grid;gap:8px;margin:0}.acct .note{margin:0}.acct .small{font-size:12px}
+.acct .row input{flex:1;min-width:0}.acct .row button{flex:1}
+.acme{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px}
+.coin{font:20px "Black Han Sans";color:var(--yel);white-space:nowrap}
+.coin.low{color:var(--red)}
+.mytag{font-size:13px;color:var(--yel);white-space:nowrap}
 </style>
 <main id="start" class="wrap">
   <div class="grid">
     <div class="hero" id="hero"></div>
     <div class="card">
       <h2>같이 할 사람, 모여라</h2>
-      <label>내 이름<input id="nameIn" maxlength="10" placeholder="예: 윷신" autocomplete="nickname"></label>
+      <div class="acct" id="acctBox" hidden>
+        <form id="acctOut" autocomplete="on">
+          <p class="note">판돈 걸고 하려면 아이디가 있어야 해요. 처음이면 아이디·비번을 정하고 <b>회원가입</b>을 누르세요.</p>
+          <div class="row"><input id="acId" maxlength="12" placeholder="아이디" autocomplete="username" aria-label="아이디 (2~12자, 한글·영어·숫자)"><input id="acPw" type="password" maxlength="64" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호 (4자 이상)"></div>
+          <div class="row"><button class="pri" id="acLogin" type="submit">로그인</button><button id="acSignup" type="button">회원가입</button></div>
+          <p class="note small">아이디 2~12자(한글·영어·숫자) · 비번 4자 이상. 다른 사이트 비번은 쓰지 마세요.</p>
+        </form>
+        <div id="acctIn" hidden>
+          <div class="acme"><span>👤 <b id="acName"></b></span><span class="coin" id="acCoins"></span></div>
+          <div class="row"><button id="acEgg">🥚 알까기</button><button id="acTop">부자 순위</button><button id="acOut">로그아웃</button></div>
+        </div>
+      </div>
+      <label id="nameLab">내 이름<input id="nameIn" maxlength="10" placeholder="예: 윷신" autocomplete="nickname"></label>
       <button class="pri" id="createBtn">방 만들기</button>
       <div class="sep">친구가 만든 방에 들어가기</div>
       <div class="row"><input id="codeIn" maxlength="4" placeholder="코드" autocomplete="off" aria-label="방 코드 4글자"><button id="joinBtn">들어가기</button></div>
@@ -135,6 +154,8 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
       <h2>설정</h2>
       <p class="note" id="lobWho"></p>
       <div id="lobSet"></div>
+      <p class="note" id="lobMoney" hidden></p>
+      <button id="lobEgg" hidden>🥚 알까기로 100원 벌기</button>
       <button class="pri" id="startBtn">게임 시작</button>
       <p class="note" id="lobWait" hidden>방장이 시작하기를 기다리는 중이에요.</p>
       <button id="leaveBtn">방 나가기</button>
@@ -153,6 +174,17 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .gh{animation:pulse 1s ease-in-out infinite alternate}
 @keyframes pulse{from{opacity:.55}to{opacity:1}}
 .td{fill:var(--yel);opacity:0;animation:tr 2.4s ease-out forwards}
+#fx{pointer-events:none}
+#fx .vic{transform-box:fill-box;transform-origin:center}
+#fx .vic.boom{animation:boom .7s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes boom{0%{transform:none;opacity:1}25%{transform:translate(0,-3px) scale(1.35) rotate(-12deg)}100%{transform:translate(14px,-22px) scale(.5) rotate(200deg);opacity:0}}
+#fx .ring{fill:none;stroke-width:1.4;transform-box:fill-box;transform-origin:center;animation:ring .55s ease-out forwards}
+@keyframes ring{from{transform:scale(.6);opacity:1}to{transform:scale(2.6);opacity:0}}
+#fx .pow{font:7px "Black Han Sans";fill:#fff;stroke:#c0262d;stroke-width:1.6px;paint-order:stroke;transform-box:fill-box;transform-origin:center;animation:pow .7s ease-out forwards}
+#fx .pow.out{stroke:#1d7a46;font-size:6px}
+@keyframes pow{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.25);opacity:1}60%{transform:scale(1)}100%{transform:translateY(-4px);opacity:0}}
+#board.hit{animation:hit .32s ease}
+@keyframes hit{0%,100%{transform:none}20%{transform:translate(-4px,1px) rotate(-.6deg)}45%{transform:translate(4px,-1px) rotate(.5deg)}70%{transform:translate(-2px,0)}}
 @keyframes tr{8%{opacity:1}70%{opacity:.85}100%{opacity:0}}
 .side{display:grid;gap:12px}
 .turn{border-radius:16px;padding:14px 16px;background:var(--pan);border-left:8px solid var(--c,#888)}
@@ -203,9 +235,52 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .pip.b{background:var(--c);opacity:.55}.pip.d{background:var(--c)}
 .log{margin:0;padding:12px 16px 12px 30px;background:var(--pan);border-radius:12px;font-size:14px;color:var(--mut);display:grid;gap:2px}
 .log li:first-child{color:var(--ink)}
-.win{background:var(--yel);color:#1b1404;border-radius:16px;padding:18px;display:grid;gap:10px;text-align:center}
-.win .disp{font-size:40px}
-.win button{background:#1b1404;color:#fff}
+.ov{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#05081acc;padding:12px}
+.ovbox{width:min(100%,440px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--yel);color:#1b1404;border-radius:18px;padding:16px;display:grid;gap:10px;text-align:center;box-shadow:0 18px 50px #000a}
+.ovbox .disp{font-size:32px;line-height:1.1}
+.ovbox button{background:#1b1404;color:#fff;border-color:#1b1404}
+.ovbox button.pri{background:var(--red);border-color:var(--red)}
+.ovbox .row{justify-content:center}.ovbox .row button{flex:1}
+.rank,.ordl{list-style:none;margin:0;padding:0;display:grid;gap:6px;text-align:left}
+.rank li,.ordl li{display:flex;align-items:center;gap:8px;background:#fff6;border-radius:12px;padding:6px 10px}
+.rank li.w{background:#fff;box-shadow:0 0 0 2px #1b1404 inset}
+.rank .pl{font:20px "Black Han Sans";min-width:2.6em}
+.rank .nm{display:grid;gap:1px;flex:1;min-width:0}.rank .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank small,.ordl small{color:#5a4a20;font-size:13px}
+.rank .ok{font-size:13px;font-weight:700;color:#1d7a46;white-space:nowrap}.rank .wait{font-size:13px;color:#7a6a40;white-space:nowrap}
+.rank .money{font:15px "Black Han Sans";white-space:nowrap}.rank .money.up{color:#1d7a46}.rank .money.dn{color:#b3261e}
+.elab{font-size:14px;font-weight:700;margin:0 0 4px}
+.epick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.epick button{padding:4px;min-width:0;height:auto;background:#fff6!important;border:2px solid transparent!important;border-radius:12px;display:grid;justify-items:center;gap:2px;color:#1b1404!important}
+.epick button[aria-pressed=true]{border-color:#1b1404!important;background:#fff!important}
+.epick img{width:44px;height:44px;object-fit:contain}.epick small{font-size:11px}
+.anote{margin:0;font-size:14px;font-weight:700}
+.ordl li{opacity:0;animation:ordin .45s ease forwards}
+.ordl .no{font:24px "Black Han Sans";min-width:1.6em;text-align:center}
+.ordl .rl{margin-left:auto;font:22px "Black Han Sans";white-space:nowrap}.ordl .rl s{opacity:.45;font-size:16px;margin-right:4px;text-decoration:none}
+@keyframes ordin{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.eggbox{justify-items:center}
+.egg{width:min(62vw,240px);height:auto;aspect-ratio:100/120;padding:0;background:none!important;border:0!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.egg svg{width:100%;height:100%;display:block;overflow:visible}
+.egg.tap svg{animation:eggtap .16s ease}
+@keyframes eggtap{0%{transform:rotate(0) scale(1)}30%{transform:rotate(-5deg) scale(.95)}65%{transform:rotate(4deg) scale(1.02)}100%{transform:none}}
+.egg .eggtop{animation:eggpop .8s cubic-bezier(.2,.8,.3,1) forwards;transform-box:fill-box;transform-origin:center}
+@keyframes eggpop{to{transform:translate(18px,-48px) rotate(40deg);opacity:0}}
+.egg .chick{animation:chick .6s .15s ease-out both;transform-box:fill-box;transform-origin:center bottom}
+@keyframes chick{from{transform:translateY(16px) scale(.6)}to{transform:none}}
+.eggbar{width:100%;height:12px;border-radius:6px;background:#1b140422;overflow:hidden}.eggbar i{display:block;height:100%;width:0;background:var(--red);transition:width .1s}
+.toplist{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.toplist li{display:flex;gap:10px;align-items:center}.toplist b{flex:1}
+.tmr{margin-left:auto;font:18px "Black Han Sans";color:var(--mut);white-space:nowrap;align-self:center}
+.tmr.hot{color:var(--red);animation:tmr 1s ease infinite}
+@keyframes tmr{50%{transform:scale(1.15)}}
+.abl{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px;text-align:left}
+.abl li{display:flex;gap:10px;align-items:flex-start;background:#121931;border-radius:12px;padding:8px 10px}
+.abl li.hl{box-shadow:0 0 0 2px var(--yel) inset}
+.abl li div{display:grid;gap:2px}.abl .an{color:var(--yel);font-weight:700}.abl small{color:var(--ink);font-size:14px;line-height:1.4}
+.ainfo{font:12px system-ui;color:var(--yel);white-space:nowrap}
+#sides li.abl-on{cursor:pointer}
+.onm{display:grid;gap:1px;flex:1;min-width:0}.onm small{font-size:12px;line-height:1.3}
+.peekbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;background:var(--yel);color:#1b1404;border:0;font-weight:700;box-shadow:0 8px 24px #0008}
 .legend{font-size:13px;color:var(--mut);margin:6px 0 0;text-align:center}
 /* 폰: 스크롤 없이 한 화면 — 차례 / 참가자 줄 / 윷판 / 윷가락·결과 / 버튼 */
 @media(max-width:880px){
@@ -234,14 +309,13 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
   #game .stk.mk.f::after{width:6px;height:6px}
   #game .res{font-size:30px;flex:0 0 auto;min-width:52px}
   #game .throw .pend{flex:1 1 auto;justify-content:flex-end;min-height:0;gap:6px}
-  #game .pend .lab{display:none}
+  #game .pend .lab{font-size:12px;white-space:nowrap}
   #game .chip{min-width:46px;min-height:40px;font-size:17px;padding:0 10px}
   #game .acts{order:5;gap:6px}
   #game .acts .big{min-height:52px;font-size:18px}
   #game .glab{margin-bottom:4px;font-size:12px}
-  #game .win{order:5;padding:10px;gap:6px}
-  #game .win .face{width:64px!important;height:64px!important}
-  #game .win .disp{font-size:26px}
+  .ovbox{padding:12px;gap:8px}.ovbox .disp{font-size:26px}
+  .endbox .winf .face{width:64px!important;height:64px!important}
 }
 </style>
 <main id="game" class="wrap" hidden>
@@ -251,7 +325,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
       <p class="legend">반짝이는 테두리 = 옮길 수 있는 말 · 말을 누르면 갈 자리가 보여요</p>
     </div>
     <aside class="side">
-      <div class="turnrow"><div class="turn" id="turn"><div class="disp">준비 중</div><p></p></div><button class="mbtn" id="menuBtn2">메뉴</button></div>
+      <div class="turnrow"><div class="turn" id="turn"><div class="disp">준비 중</div><p></p></div><button class="mbtn chatb" id="chatBtn2" hidden>채팅<span class="badge" hidden></span></button><button class="mbtn" id="menuBtn2">메뉴</button></div>
       <div class="throw"><div class="sticks" id="sticks"></div><div class="res disp" id="res"></div><div class="pend" id="pend"></div></div>
       <div class="acts" id="acts">
         <div id="gaugeBox" hidden><div class="glab"><span>꾹 눌렀다 놓기</span><span id="gNote">오른쪽일수록 윷·모↑ 낙↑</span></div><div class="gauge" id="gauge"><i id="gMark"></i></div></div>
@@ -260,7 +334,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
         <button class="big" id="altBtn" hidden></button>
         <button class="pri big" id="goBtn" hidden>이동</button>
       </div>
-      <div class="win" id="win" hidden><div class="winf" id="winF"></div><div class="disp" id="winT"></div><div class="row"><button id="againBtn">한 판 더</button><button id="toLobbyBtn">대기실로</button></div></div>
+      <button class="peekbar" id="peekBar" hidden>결과 다시 보기</button>
       <ul class="sides" id="sides"></ul>
       <ol class="log" id="log" reversed></ol>
     </aside>
@@ -272,8 +346,58 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .dlg .box{background:var(--pan);border-radius:18px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px;max-height:86vh;overflow:auto}
 .dlg h2{font-size:24px}.dlg ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
 .dlg .col{display:grid;gap:8px}
+.chatb{position:relative}
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font:12px/20px system-ui;padding:0 5px;text-align:center}
+.bubbles{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;z-index:9;pointer-events:none;width:min(92vw,420px)}
+body.ingame .bubbles{top:96px}
+@media(max-width:880px){body.ingame .bubbles{top:128px}}
+.bub{display:flex;align-items:center;gap:8px;background:#fff8e6;color:#2a1a05;border-radius:18px;padding:6px 14px 6px 6px;box-shadow:0 6px 18px #0006;animation:bub 4s ease forwards;max-width:100%}
+.bub b{font-weight:700;flex:none}.bub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bub .emo{font-size:34px;line-height:1}
+@keyframes bub{0%{opacity:0;transform:translateY(-8px) scale(.9)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:10;display:grid;place-items:end center;pointer-events:none}
+.sheet .in{pointer-events:auto;width:min(100vw,520px);max-height:72vh;background:var(--pan);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #0008;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between}.sheet .hd h2{font-size:22px}
+.clist{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:8px;align-content:start;min-height:120px}
+.clist li{display:flex;gap:8px;align-items:flex-start}.clist .m{background:#1a2342;border-radius:12px;padding:6px 10px;max-width:80%}
+.clist .m small{display:block;color:var(--mut);font-size:12px}.clist .me{flex-direction:row-reverse}.clist .me .m{background:#3a3010}
+.clist .big{font-size:30px;line-height:1.1}.clist .empty{color:var(--mut);font-size:14px}
+.emos{display:flex;gap:6px;overflow-x:auto}.emos button{flex:none;font-size:24px;padding:0 10px;min-width:48px}
+.phr{display:flex;gap:6px;overflow-x:auto}.phr button{flex:none;font-size:14px;padding:0 12px;min-height:40px}
+.cform{display:flex;gap:8px}.cform button{flex:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1326;border:1px solid var(--line);color:var(--ink);padding:12px 16px;border-radius:12px;max-width:min(92vw,460px);z-index:11;font-size:15px}
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="tokClip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs></svg>
+<div class="ov" id="win" hidden><div class="ovbox endbox" role="dialog" aria-labelledby="winT">
+  <div class="winf" id="winF"></div><div class="disp" id="winT"></div>
+  <ol class="rank" id="rankList"></ol>
+  <div id="endMe" hidden><p class="elab">다음 판 내 캐릭터</p><div class="epick" id="endPick"></div></div>
+  <p class="anote" id="myMoney" hidden></p>
+  <p class="anote" id="againNote"></p>
+  <div class="row"><button class="pri" id="againBtn">한 판 더</button><button id="endLeave">나가기</button></div>
+  <div class="row"><button id="toLobbyBtn">대기실로</button><button id="endChat" hidden>채팅</button><button id="peekBtn">판 보기</button></div>
+</div></div>
+<div class="ov" id="ordOv" hidden><div class="ovbox ordbox" role="dialog" aria-labelledby="ordT">
+  <div class="disp" id="ordT">윷 던져서 순서 정하기</div>
+  <ol class="ordl" id="ordList"></ol>
+  <button class="pri" id="ordGo">시작!</button>
+</div></div>
+<div class="ov" id="eggOv" hidden><div class="ovbox eggbox" role="dialog" aria-labelledby="eggT">
+  <div class="disp" id="eggT">알까기</div>
+  <p class="anote" id="eggNote"></p>
+  <button class="egg" id="egg" type="button" aria-label="알 두드리기"><svg viewBox="0 0 100 120" id="eggSvg" aria-hidden="true"></svg></button>
+  <div class="eggbar"><i id="eggFill"></i></div>
+  <div class="disp" id="eggCount" aria-live="polite">0 / 100</div>
+  <button id="eggClose">닫기</button>
+</div></div>
+<div class="bubbles" id="bubbles" aria-live="polite"></div>
+<div class="sheet" id="chat" hidden><div class="in" role="dialog" aria-label="채팅">
+  <div class="hd"><h2>채팅</h2><button id="chatClose">닫기</button></div>
+  <ul class="clist" id="chatList"></ul>
+  <div class="emos" id="emoRow"></div>
+  <div class="phr" id="phrRow"></div>
+  <form class="cform" id="chatForm"><input id="chatIn" maxlength="60" placeholder="메시지 (60자까지)" autocomplete="off" aria-label="채팅 메시지"><button class="pri" type="submit">보내기</button></form>
+</div></div>
 <div class="dlg" id="dlg" hidden><div class="box"><div id="dlgBody"></div><div class="col" id="dlgBtns"></div></div></div>
 <div id="toast" hidden role="status"></div>
 
@@ -290,7 +414,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const DEF = { mode: 'solo', teams: 2, pieces: 3, backdo: true, exactGoal: false, nak: true, ability: 0 };
+const DEF = { mode: 'solo', teams: 2, pieces: 3, backdo: true, exactGoal: false, nak: true, ability: 0, timer: 30 };
 const X = E.XY;
 // 캐릭터: 사진이 오는 대로 여기에 추가
 const CHARS = [
@@ -351,7 +475,7 @@ function rules() {
 }
 $('rulesBtn1').addEventListener('click', rules);
 const seg = (id) => String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 120) || 'x';
-const myName = () => $('nameIn').value.trim().slice(0, 10);
+const myName = () => (A.acct ? A.acct.name : $('nameIn').value.trim()).slice(0, 12);
 const initial = (s) => Array.from(String(s || '?'))[0];
 const G = () => (A.screen === 'online' ? (A.room && A.room.game) : A.screen === 'localgame' ? A.lg : null);
 const isHost = () => !!(A.room && A.room.host === A.me);
@@ -374,8 +498,10 @@ function boardBase(pid) {
 }
 function tokenSVG(x, y, color, ch, n, attrs, chId) {
   const c = CHM[chId];
+  // 같은 캐릭터를 여럿 골라도 알아보게: 두꺼운 색 테두리 + 왼쪽 아래 이름 첫 글자
   const body = c
-    ? `<circle cx="${x}" cy="${y}" r="5.3" fill="${color}" stroke="#fff" stroke-width=".8"/><image href="${c.src}" x="${x - 4.7}" y="${y - 4.7}" width="9.4" height="9.4"/>`
+    ? `<circle cx="${x}" cy="${y}" r="6.1" fill="${color}" stroke="#1b1404" stroke-width=".35"/><circle cx="${x}" cy="${y}" r="4.25" fill="#fff"/><image href="${c.src}" x="${x - 3.95}" y="${y - 3.95}" width="7.9" height="7.9" clip-path="url(#tokClip)"/>` +
+      (ch ? `<circle cx="${x - 4.3}" cy="${y + 4.3}" r="2.35" fill="${color}" stroke="#fff" stroke-width=".45"/><text x="${x - 4.3}" y="${y + 5.3}" text-anchor="middle" font-size="2.8" fill="#fff" font-family="Black Han Sans">${esc(ch)}</text>` : '')
     : `<circle cx="${x}" cy="${y}" r="4.5" fill="${color}" stroke="#fff" stroke-width=".9"/><text x="${x}" y="${y + 1.45}" text-anchor="middle" font-size="4.1" fill="#fff" font-family="Black Han Sans">${esc(ch)}</text>`;
   return `<g ${attrs || ''}>${body}` +
     (n > 1 ? `<circle cx="${x + 3.6}" cy="${y - 3.6}" r="2.5" fill="#111" stroke="#fff" stroke-width=".45"/><text x="${x + 3.6}" y="${y - 2.55}" text-anchor="middle" font-size="3" fill="#fff" font-family="Gowun Dodum">${n}</text>` : '') + `</g>`;
@@ -385,18 +511,20 @@ function tokenSVG(x, y, color, ch, n, attrs, chId) {
   $('hero').innerHTML = `<svg viewBox="-6 -6 112 112" aria-label="윷판 그림">${boardBase('wvHero')}` +
     spots.map((k, i) => tokenSVG(...X[k], E.SOLO_COLORS[i], '', counts[i], '', (CHARS[i] || {}).id)).join('') + '</svg>';
 }
-$('board').innerHTML = boardBase('wvGame') + '<g id="trace"></g><g id="dyn"></g>';
+$('board').innerHTML = boardBase('wvGame') + '<g id="trace"></g><g id="dyn"></g><g id="fx"></g>';
 
 // ---------- 설정 패널 ----------
 function settingsHTML(s, off) {
   const d = off ? 'disabled' : '';
-  const b = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${k === 'ability' ? String(+!!s[k]) === String(v) : String(s[k]) === String(v)}" ${d}>${t}</button>`;
+  const cur = (k) => (k === 'ability' ? String(+!!s[k]) : k === 'timer' ? String(s.timer == null ? 30 : s.timer) : String(s[k]));
+  const b = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${cur(k) === String(v)}" ${d}>${t}</button>`;
   return `<div class="set">
     <div class="seg"><span>모드</span>${b('ability', 0, '일반')}${b('ability', 1, '캐릭터 능력')}</div>
     ${+s.ability ? `<p class="note">캐릭터마다 작은 능력이 자동으로 붙어요. 캐릭터를 안 고른 사람은 무작위로 받아요.</p>` : ''}
     <div class="seg"><span>방식</span>${b('mode', 'solo', '개인전')}${b('mode', 'team', '팀전 (편윷)')}</div>
     ${s.mode === 'team' ? `<div class="seg"><span>팀 수</span>${b('teams', 2, '2팀')}${b('teams', 3, '3팀')}</div>` : ''}
     <div class="seg"><span>말 개수</span>${b('pieces', 2, '2개')}${b('pieces', 3, '3개')}${b('pieces', 4, '4개')}</div>
+    <div class="seg"><span>제한시간</span>${b('timer', 30, '30초')}${b('timer', 60, '60초')}${b('timer', 0, '없음')}</div>
     <label class="chk"><input type="checkbox" data-k="backdo" ${s.backdo ? 'checked' : ''} ${d}>빽도 쓰기</label>
     <label class="chk"><input type="checkbox" data-k="exactGoal" ${s.exactGoal ? 'checked' : ''} ${d}>참먹이에 딱 서도 나기</label>
     <label class="chk"><input type="checkbox" data-k="nak" ${s.nak !== false ? 'checked' : ''} ${d}>낙 쓰기 (너무 세게 던지면 무효)</label>
@@ -422,6 +550,131 @@ $('joinBtn').addEventListener('click', () => joinRoom($('codeIn').value));
 $('resumeBtn').addEventListener('click', () => joinRoom(LS.get('yut.last') || ''));
 $('localBtn').addEventListener('click', () => { A.screen = 'local'; buildLocalNames(); render(); });
 
+// ---------- 회원 · 게임 돈 (가짜 돈) ----------
+A.acct = null; // { token, id, name, coins }
+try { const a = JSON.parse(LS.get('yut.acct') || 'null'); if (a && a.token && a.id) A.acct = a; } catch (e) {}
+const moneyOn = () => A.on.kind === 'supabase' && !!A.on.money;
+const won = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR') + '원');
+const isUuid = (x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x));
+const ERRK = {
+  bad_name: '아이디는 2~12자, 한글·영어·숫자·_ 만 쓸 수 있어요', bad_pw: '비밀번호는 4자 이상이어야 해요',
+  name_taken: '이미 있는 아이디예요. 다른 걸로 해 주세요', bad_login: '아이디나 비밀번호가 틀렸어요',
+  too_many: '비밀번호를 여러 번 틀렸어요. 1분 뒤에 다시 해 주세요', no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
+  no_money: '돈이 모자라요', not_broke: '알까기는 돈이 100원보다 적을 때만 할 수 있어요', too_fast: '너무 빨라요! 잠깐만요',
+  not_set_up: '돈 기능이 아직 준비 안 됐어요 (supabase-money.sql 실행 필요)',
+};
+const moneyErr = (e) => ERRK[e && e.code] || '연결이 불안정해요. 잠시 뒤 다시 해 주세요';
+const rpc = (fn, args) => (A.on.rpc ? A.on.rpc(fn, args) : Promise.reject({ code: 'not_set_up' }));
+function setAcct(a) { A.acct = a; LS.set('yut.acct', a ? JSON.stringify(a) : ''); }
+function applyMe() { if (A.on.kind === 'supabase' && A.guestId) A.me = A.acct && moneyOn() ? seg(A.acct.id) : A.guestId; }
+function setCoins(c) {
+  if (!A.acct || typeof c !== 'number') return;
+  A.acct.coins = c; setAcct(A.acct);
+  if (A.code && A.plist.some((p) => p.id === A.me)) {
+    A.plist = A.plist.map((p) => (p.id === A.me ? { ...p, coins: c } : p));
+    myUpdate({ coins: c });
+  }
+  render();
+}
+function sessionLost() { setAcct(null); applyMe(); toast(ERRK.no_session); render(); }
+function needLogin() {
+  if (moneyOn() && !A.acct) { toast('먼저 로그인하거나 회원가입해 주세요'); $('acId').focus(); return true; }
+  return false;
+}
+let authBusy = false;
+async function doAuth(kind) {
+  const id = $('acId').value.trim(), pw = $('acPw').value;
+  if (!id || !pw) { toast('아이디와 비밀번호를 써 주세요'); return; }
+  if (authBusy) return; authBusy = true;
+  try {
+    const r = await rpc(kind === 'up' ? 'yut_signup' : 'yut_login', { p_name: id, p_pw: pw });
+    setAcct({ token: r.token, id: r.id, name: r.name, coins: r.coins });
+    $('acPw').value = '';
+    toast(kind === 'up' ? `가입 완료! 시작 돈 ${won(r.coins)}을 받았어요` : `${r.name} 님, 어서 와요`);
+    applyMe(); render(); tryAutoJoin();
+  } catch (e) { toast(moneyErr(e)); }
+  authBusy = false;
+}
+$('acctOut').addEventListener('submit', (e) => { e.preventDefault(); doAuth('in'); });
+$('acSignup').addEventListener('click', () => doAuth('up'));
+$('acOut').addEventListener('click', () => {
+  const t = A.acct && A.acct.token;
+  setAcct(null); applyMe(); render();
+  rpc('yut_logout', { p_token: t }).catch(() => {});
+});
+$('acTop').addEventListener('click', async () => {
+  try {
+    const list = await rpc('yut_top');
+    dialog(`<h2>부자 순위</h2><ol class="toplist">${(list || []).map((u, i) => `<li><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><b>${esc(u.name)}</b><span class="coin">${won(u.coins)}</span></li>`).join('') || '<li>아직 아무도 없어요</li>'}</ol>`, []);
+  } catch (e) { toast(moneyErr(e)); }
+});
+$('acEgg').addEventListener('click', () => openEgg());
+async function initMoney() {
+  try { await rpc('yut_top'); A.on.money = true; } catch (e) { A.on.money = e.code !== 'not_set_up'; }
+  if (A.on.money && A.acct) {
+    try { const me = await rpc('yut_me', { p_token: A.acct.token }); setAcct({ ...A.acct, name: me.name, coins: me.coins }); }
+    catch (e) { if (e.code === 'no_session') setAcct(null); }
+  }
+  applyMe();
+}
+
+// ---------- 알까기: 알을 100번 톡톡 → 100원 ----------
+const EGG_N = 100;
+const EGG = { n: 0, busy: false, done: false };
+function eggSVG(n, hatched) {
+  const crack = (k, d) => (n >= k ? `<path d="${d}" fill="none" stroke="#6b4a1f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : '');
+  const shell = 'M50 6C24 6 10 48 10 72C10 98 28 114 50 114C72 114 90 98 90 72C90 48 76 6 50 6Z';
+  const zig = 'M6 62L18 54L28 64L38 53L48 64L58 53L68 64L78 54L94 62';
+  const spots = '<circle cx="36" cy="40" r="4" fill="#e8d6a8"/><circle cx="62" cy="30" r="3" fill="#e8d6a8"/><circle cx="66" cy="84" r="5" fill="#e8d6a8"/><circle cx="32" cy="92" r="3.5" fill="#e8d6a8"/>';
+  if (hatched) {
+    return `<defs><clipPath id="eggTop"><path d="M0 0H100V62L78 54L68 64L58 53L48 64L38 53L28 64L18 54L0 62Z"/></clipPath><clipPath id="eggBot"><path d="M0 120H100V62L78 54L68 64L58 53L48 64L38 53L28 64L18 54L0 62Z"/></clipPath></defs>
+      <g class="chick"><circle cx="50" cy="62" r="24" fill="#ffd23f"/><circle cx="41" cy="56" r="3.2" fill="#1b1404"/><circle cx="59" cy="56" r="3.2" fill="#1b1404"/><path d="M45 64L55 64L50 71Z" fill="#f08a24"/><circle cx="35" cy="66" r="3.5" fill="#ff9e9e" opacity=".7"/><circle cx="65" cy="66" r="3.5" fill="#ff9e9e" opacity=".7"/></g>
+      <g clip-path="url(#eggBot)"><path d="${shell}" fill="#fff7e2" stroke="#c9a96a" stroke-width="2"/>${spots}</g>
+      <g class="eggtop" clip-path="url(#eggTop)"><path d="${shell}" fill="#fff7e2" stroke="#c9a96a" stroke-width="2"/>${spots}</g>`;
+  }
+  return `<path d="${shell}" fill="#fff7e2" stroke="#c9a96a" stroke-width="2"/>${spots}` +
+    crack(15, 'M50 14L46 24L52 30L47 38') + crack(35, 'M20 60L30 64L36 58L44 66') + crack(55, 'M84 70L74 66L68 74L60 68') +
+    crack(75, 'M30 98L40 92L46 100L54 94') + crack(90, zig);
+}
+function drawEgg() {
+  $('eggSvg').innerHTML = eggSVG(EGG.n, EGG.done);
+  $('eggCount').textContent = EGG.done ? '+100원!' : `${EGG.n} / ${EGG_N}`;
+  $('eggFill').style.width = (EGG.n / EGG_N * 100) + '%';
+}
+async function openEgg() {
+  if (!moneyOn() || !A.acct) { toast('로그인하면 알까기를 할 수 있어요'); return; }
+  if (A.acct.coins >= 100) { toast(ERRK.not_broke); return; }
+  try { await rpc('yut_egg', { p_token: A.acct.token, p_action: 'start' }); }
+  catch (e) { if (e.code === 'no_session') sessionLost(); else toast(moneyErr(e)); return; }
+  EGG.n = 0; EGG.done = false; EGG.busy = false;
+  $('eggNote').textContent = '알을 100번 톡톡 두드리면 100원이 나와요';
+  $('eggOv').hidden = false; drawEgg();
+}
+function closeEgg() { $('eggOv').hidden = true; }
+async function claimEgg(tries) {
+  try {
+    const r = await rpc('yut_egg', { p_token: A.acct.token, p_action: 'claim' });
+    EGG.done = true; drawEgg(); setCoins(r.coins);
+    $('eggNote').textContent = `병아리가 100원을 물어 왔어요! 지금 ${won(r.coins)}`;
+    if (r.coins < 100) setTimeout(() => { if (!$('eggOv').hidden) openEgg(); }, 1600);
+  } catch (e) {
+    if (e.code === 'too_fast' && tries < 6) { $('eggNote').textContent = '알이 흔들흔들… 곧 깨져요'; setTimeout(() => claimEgg(tries + 1), 1500); return; }
+    if (e.code === 'not_broke') { $('eggNote').textContent = '이미 100원 이상 있어요'; return; }
+    if (e.code === 'no_session') { closeEgg(); sessionLost(); return; }
+    $('eggNote').textContent = moneyErr(e); EGG.busy = false;
+  }
+}
+$('egg').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (EGG.done || EGG.busy) return;
+  EGG.n = Math.min(EGG_N, EGG.n + 1);
+  const el = $('egg'); el.classList.remove('tap'); void el.offsetWidth; el.classList.add('tap');
+  if (EGG.n >= EGG_N) { EGG.busy = true; drawEgg(); claimEgg(0); return; }
+  drawEgg();
+});
+$('egg').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('egg').dispatchEvent(new PointerEvent('pointerdown')); } });
+$('eggClose').addEventListener('click', closeEgg);
+
 function renderStart() {
   const o = A.on;
   let note = '';
@@ -430,7 +683,13 @@ function renderStart() {
   else if (o.libFail) note = '온라인 연결 도구를 못 불러왔어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
   else if (!o.db) note = '온라인 방은 claude.ai에 로그인한 상태에서만 열려요. 폰 하나로 돌려 하기는 바로 할 수 있어요.';
   else if (o.canWrite === false) note = '방을 만들거나 참가하려면 이 페이지 주인이 공유 메뉴에서 나를 편집자로 초대해야 해요. 지금은 구경만 할 수 있어요.';
+  if (!note && o.kind === 'supabase' && o.ready && o.db && !o.money) note = '회원가입·판돈 기능을 쓰려면 Supabase에서 supabase-money.sql도 한 번 실행해 주세요. 지금은 돈 없이 할 수 있어요.';
   $('onNote').textContent = note; $('onNote').hidden = !note;
+  const money = moneyOn();
+  $('acctBox').hidden = !money;
+  $('acctOut').hidden = !!A.acct; $('acctIn').hidden = !A.acct;
+  $('nameLab').hidden = money;
+  if (A.acct) { $('acName').textContent = A.acct.name; $('acCoins').textContent = won(A.acct.coins); $('acCoins').classList.toggle('low', A.acct.coins < 100); }
   const can = o.ready && !!o.db;
   $('createBtn').disabled = !can || o.canWrite === false;
   $('joinBtn').disabled = !can;
@@ -473,6 +732,7 @@ addEventListener('hashchange', () => {
 // 공유받은 링크(#방코드)로 열었으면 바로 그 방으로
 function tryAutoJoin() {
   const code = A.autoJoin; if (!code || !A.on.db || A.screen !== 'start') return;
+  if (moneyOn() && !A.acct) { $('codeIn').value = code; toast('로그인하면 바로 그 방으로 들어가요'); return; } // 로그인 뒤 다시 시도
   A.autoJoin = null;
   if (myName()) joinRoom(code);
   else { $('codeIn').value = code; toast('이름을 쓰고 들어가기를 누르면 바로 그 방으로 들어가요'); $('nameIn').focus(); }
@@ -535,8 +795,9 @@ function initOnline(data) {
     const net = window.YUT_NET;
     A.on.kind = net && net.ready ? 'supabase' : 'none';
     if (!net || !net.ready) { A.on.ready = true; render(); return; }
-    net.ready.then(async ({ db, user }) => {
-      A.on.db = db; A.on.user = user; A.me = seg(await user.id()); A.on.canWrite = true;
+    net.ready.then(async ({ db, user, rpc: r }) => {
+      A.on.db = db; A.on.user = user; A.guestId = A.me = seg(await user.id()); A.on.canWrite = true; A.on.rpc = r || null;
+      await initMoney();
       A.on.ready = true; render(); tryAutoJoin();
     }).catch(() => { A.on.ready = true; A.on.libFail = true; render(); });
     return;
@@ -577,6 +838,7 @@ function writeErr(e) {
 let busy = false;
 async function createRoom() {
   if (busy || !A.on.db) return;
+  if (needLogin()) return;
   const name = myName(); if (!name) { toast('이름을 먼저 써 주세요'); $('nameIn').focus(); return; }
   busy = true;
   try {
@@ -589,7 +851,7 @@ async function createRoom() {
     if (!code) throw { code: 'unavailable' };
     const now = Date.now();
     await gref(code).set({ code, host: A.me, hostName: name, n: 1, status: 'lobby', settings: { ...DEF }, teamOf: {}, game: null, v: 1, created: now, updated: now });
-    await pcol(code).doc(A.me).set({ id: A.me, name, joined: now, seen: now });
+    await pcol(code).doc(A.me).set({ id: A.me, name, joined: now, seen: now, coins: A.acct ? A.acct.coins : null });
     enter(code);
     cleanupOld();
   } catch (e) { writeErr(e); }
@@ -613,6 +875,7 @@ async function joinRoom(raw, quiet) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   if (busy || !A.on.db) return;
   if (code.length !== 4) { if (!quiet) toast('코드 4글자를 넣어 주세요'); return; }
+  if (needLogin()) return;
   const name = myName() || (quiet ? '손님' : '');
   if (!name) { toast('이름을 먼저 써 주세요'); $('nameIn').focus(); return; }
   busy = true;
@@ -624,8 +887,9 @@ async function joinRoom(raw, quiet) {
     if (A.on.canWrite !== false && (d.status === 'lobby' || inGame)) {
       const ref = pcol(code).doc(A.me);
       const ps = await ref.get();
-      if (!ps.exists || (ps.data().joined || 0) < (d.created || 0) - 2000) await ref.set({ id: A.me, name, joined: Date.now(), seen: Date.now() });
-      else await ref.update(!quiet && ps.data().name !== name ? { name, seen: Date.now() } : { seen: Date.now() });
+      const coins = A.acct ? A.acct.coins : null;
+      if (!ps.exists || (ps.data().joined || 0) < (d.created || 0) - 2000) await ref.set({ id: A.me, name, joined: Date.now(), seen: Date.now(), coins });
+      else await ref.update(!quiet && ps.data().name !== name ? { name, seen: Date.now(), coins } : { seen: Date.now(), coins });
     } else if (d.status === 'playing' && !inGame && !quiet) toast('이미 시작한 방이라 구경으로 들어가요');
     enter(code);
   } catch (e) { writeErr(e); }
@@ -649,7 +913,8 @@ function enter(code) {
     const d = s.data();
     if ((d.v || 0) >= A.v || (!s.metadata.fromCache && !s.metadata.hasPendingWrites && !A.saving && !A.queued)) accept(d);
   }, () => { clearTimeout(t); toast('방 연결이 끊겼어요. 다시 들어가 주세요.'); }));
-  A.unsub.push(pcol(code).onSnapshot((s) => { A.plist = s.docs.map((x) => x.data()); syncMeta(); render(); }, () => {}));
+  A.chat.keys = new Set(); A.chat.init = false; A.chat.mine = null; A.chat.unread = 0; A.chat.all = [];
+  A.unsub.push(pcol(code).onSnapshot((s) => { A.plist = s.docs.map((x) => x.data()); syncMeta(); readChat(); render(); }, () => {}));
   joinNamed(code);
   setHash(code);
 }
@@ -717,12 +982,17 @@ async function goStart() {
   }
   // 게임 중에 나가면: 이 판에서 나를 빼고 나머지는 계속
   const g = room && room.game;
+  const ended = !!(code && room && room.status === 'playing' && g && g.win != null);
+  if (ended && isHost()) {
+    const other = eligibleAgain(g).find((p) => p.id !== A.me);
+    if (other) commit((d) => { d.host = other.id; d.hostName = other.name; });
+  }
   if (code && room && room.status === 'playing' && g && g.win == null && g.players.some((p) => p.id === A.me && !p.out)) {
     commit((d) => { d.game = E.leave(d.game, A.me); });
   }
   leaveSubs();
   A.screen = 'start'; A.code = null; A.room = null; setHash(''); render();
-  if (code && room && room.status === 'lobby' && A.on.db) { try { await pcol(code).doc(A.me).delete(); } catch (e) {} }
+  if (code && room && (room.status === 'lobby' || ended) && A.on.db) { try { await pcol(code).doc(A.me).delete(); } catch (e) {} }
 }
 
 // ---------- 대기실 ----------
@@ -754,9 +1024,14 @@ function renderLobby() {
     const online = A.on.nr ? `<span class="dot ${A.on.online.has(p.id) ? 'on' : ''}" title="접속 중"></span>` : '';
     const tm = s.mode === 'team' && i < 6 ? `<button class="tm" data-pid="${esc(p.id)}" style="--c:${c}" ${host ? '' : 'disabled'}>${E.TEAM_NAMES[t]}</button>` : '';
     const abTag = +s.ability ? (E.ABIL[lc.of[p.id]] ? E.ABIL[lc.of[p.id]].name : '능력 무작위') : '';
-    return `<li>${online}${faceHTML(lc.of[p.id], c, 36, p.name)}<b>${esc(p.name)}</b><small>${[abTag, tags].filter(Boolean).join(' · ')}</small>${tm}</li>`;
+    const mon = moneyOn() && p.coins != null ? `<span class="mytag" style="color:${p.coins < 100 ? 'var(--red)' : 'var(--yel)'}">${won(p.coins)}${p.coins < 100 ? ' · 돈 부족' : ''}</span>` : '';
+    return `<li>${online}${faceHTML(lc.of[p.id], c, 36, p.name)}<b>${esc(p.name)}</b><small>${[abTag, tags].filter(Boolean).join(' · ')}</small>${mon}${tm}</li>`;
   }).join('') || '<li>아직 아무도 없어요</li>';
   const meIn = ps.slice(0, 6).some((p) => p.id === A.me);
+  const money = moneyOn() && !!A.acct;
+  $('lobMoney').hidden = !money;
+  if (money) $('lobMoney').textContent = `판돈: 한 명당 100원, 1등이 다 가져가요 · 내 돈 ${won(A.acct.coins)}`;
+  $('lobEgg').hidden = !(money && A.acct.coins < 100);
   $('lobPickBox').hidden = !meIn || !CHARS.length;
   if (meIn) {
     const mine = lc.of[A.me] || null;
@@ -819,9 +1094,14 @@ $('shareBtn').addEventListener('click', () => {
   else copy();
 });
 $('leaveBtn').addEventListener('click', goStart);
+$('lobEgg').addEventListener('click', () => openEgg());
 $('startBtn').addEventListener('click', () => {
   if (!isHost()) return;
   const all = lobbyPlayers(), lc = lobbyChars(all);
+  if (moneyOn()) {
+    const broke = all.slice(0, 6).filter((p) => (p.coins == null ? 0 : p.coins) < 100);
+    if (broke.length) { toast(`돈이 100원보다 적은 사람이 있어요: ${broke.map((p) => p.name).join(', ')} (알까기로 벌 수 있어요)`); return; }
+  }
   const ps = all.slice(0, 6).map((p) => ({ id: p.id, name: p.name, ch: lc.of[p.id] || null }));
   const s = A.room.settings || DEF;
   const teamOf = {}; ps.forEach((p, i) => { teamOf[p.id] = teamIdx(p.id, i, s); });
@@ -870,22 +1150,296 @@ function drawSticks(last, animate, backdo) {
   const dur = nak ? 820 : 760;
   if (animate) { res.textContent = ''; A.animUntil = Date.now() + dur; setTimeout(() => { show(); render(); }, dur); } else show();
 }
-function drawTrace(lm, animate, color) {
+function drawTrace(lm, animate, color, hop, pop) {
   const g = $('trace');
   if (!lm || !animate) { g.innerHTML = ''; return; }
   const pts = lm.path.filter((k) => X[k]);
-  g.innerHTML = pts.map((k, i) => `<circle class="td" cx="${X[k][0]}" cy="${X[k][1]}" r="${i === pts.length - 1 ? 2.2 : 1.5}" style="animation-delay:${i * 90}ms;fill:${color}"/>`).join('');
+  const first = X[lm.path[0]] ? 0 : 1; // 대기에서 나온 말은 첫 칸부터 센다
+  g.innerHTML = pts.map((k, i) => `<circle class="td" cx="${X[k][0]}" cy="${X[k][1]}" r="${i === pts.length - 1 ? 2.2 : 1.5}" style="animation-delay:${(pop || 0) + (i + first) * (hop || 90)}ms;fill:${color}"/>`).join('');
 }
+// ---------- 말 이동 연출: 한 칸씩 콩콩 뛰고, 잡으면 상대 말이 튕겨 나간다 ----------
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOP = RM ? 70 : 190, POP = RM ? 0 : 150, BOOM = RM ? 250 : 700;
+const END_XY = [92, 106.5];
+A.mv = null;
+function startMove(g, lm) {
+  const sd = g.sides[lm.s];
+  const fromH = !X[lm.path[0]];
+  const pts = [fromH ? X.O0 : X[lm.path[0]]].concat(lm.path.slice(1).map((k) => (k === 'END' ? END_XY : X[k])).filter(Boolean));
+  const hops = pts.length - 1, pop = fromH ? POP : 0;
+  const arrive = pop + hops * HOP;
+  const end = lm.dest === 'END', cap = !!(lm.vic && lm.vic.length && !end);
+  const total = arrive + (cap ? BOOM : end ? 420 : 140);
+  const t0 = performance.now();
+  A.mv = { seq: lm.seq, until: Date.now() + total };
+  A.animUntil = Math.max(A.animUntil, Date.now() + total);
+  drawTrace(lm, true, sd.color, HOP, pop);
+  const fx = $('fx');
+  const vicHTML = cap ? lm.vic.map((v) => { const vs = g.sides[v.s], [x, y] = X[lm.dest]; return `<g class="vic">${tokenSVG(x, y, vs.color, initial(vs.name), v.n, '', vs.ch)}</g>`; }).join('') : '';
+  fx.innerHTML = vicHTML + `<g id="mvTok">${tokenSVG(0, 0, sd.color, initial(sd.name), lm.n || 1, '', sd.ch)}</g>`;
+  const tok = $('mvTok');
+  let boomed = false;
+  const frame = (now) => {
+    if (!A.mv || A.mv.seq !== lm.seq) return; // 더 새 이동이 시작됨
+    const t = Math.max(0, now - t0); // 그림 시각이 시작보다 살짝 앞설 수 있음
+    let x, y, lift = 0, sc = 1, op = 1;
+    if (t < pop) { [x, y] = pts[0]; sc = 0.4 + 0.6 * (t / pop); op = t / pop; }
+    else if (t < arrive) {
+      const u = (t - pop) / HOP, i = Math.min(hops - 1, Math.floor(u)), f = u - i;
+      const e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+      const a = pts[i], b = pts[i + 1];
+      x = a[0] + (b[0] - a[0]) * e; y = a[1] + (b[1] - a[1]) * e;
+      lift = Math.sin(Math.PI * f) * 4.2; sc = 1 + Math.sin(Math.PI * f) * 0.14;
+      if (f > 0.85) sc = 1 - (f - 0.85) * 0.6; // 착지할 때 살짝 눌림
+    } else {
+      [x, y] = pts[hops];
+      if (end) { const f = Math.min(1, (t - arrive) / 420); sc = 1 - f * 0.6; op = 1 - f; lift = f * 6; }
+      if (cap && !boomed) {
+        boomed = true;
+        fx.querySelectorAll('.vic').forEach((el) => el.classList.add('boom'));
+        const tx = Math.max(13, Math.min(87, x)), ty = y < 12 ? y + 14 : y - 8; // 판 밖으로 안 나가게
+        fx.insertAdjacentHTML('beforeend', `<circle class="ring" cx="${x}" cy="${y}" r="6" stroke="${sd.color}"/><text class="pow" x="${tx}" y="${ty}" text-anchor="middle">잡았다!</text>`);
+        const bd = $('board'); bd.classList.remove('hit'); void bd.getBoundingClientRect(); bd.classList.add('hit');
+      }
+      if (end && !fx.querySelector('.pow')) fx.insertAdjacentHTML('beforeend', `<text class="pow out" x="${x - 6}" y="${y - 7}" text-anchor="middle">났다!</text>`);
+    }
+    tok.setAttribute('transform', `translate(${x.toFixed(2)} ${(y - lift).toFixed(2)}) scale(${sc.toFixed(3)})`);
+    tok.setAttribute('opacity', op.toFixed(2));
+    if (t < total) requestAnimationFrame(frame);
+    else { fx.innerHTML = ''; A.mv = null; render(); }
+  };
+  requestAnimationFrame(frame);
+  // 탭이 뒤에 있어 그림이 멈춰도 시간이 되면 정리
+  setTimeout(() => { if (A.mv && A.mv.seq === lm.seq) { fx.innerHTML = ''; A.mv = null; render(); } }, total + 400);
+}
+// ---------- 순서 정하기 창 ----------
+function showOrder(g) {
+  if (A.ordFor === g.id) return;
+  A.ordFor = g.id;
+  const team = g.settings.mode === 'team';
+  let reroll = false;
+  $('ordList').innerHTML = g.order.map((si, k) => {
+    const sd = g.sides[si], rl = (g.ordr && g.ordr[si]) || [];
+    if (rl.length > 1) reroll = true;
+    const face = team ? sd.members.map((m) => faceHTML(g.players[m].ch, sd.color, 32, g.players[m].name)).join('') : faceHTML(sd.ch, sd.color, 40, sd.name);
+    const prev = rl.slice(0, -1).map((v) => `<s>${E.NAME[v]}</s>`).join('');
+    const abs = g.settings.ability ? [...new Set(sd.members.map((m) => g.players[m].ch).filter((c) => E.ABIL[c]))].map((c) => `<small><b>${esc(E.ABIL[c].name)}</b> ${esc(E.ABIL[c].desc)}</small>`).join('') : '';
+    return `<li style="animation-delay:${250 + k * 380}ms"><span class="no">${k + 1}</span>${face}<span class="onm"><b>${esc(sd.name)}</b>${abs}</span><span class="rl">${prev}${rl.length ? E.NAME[rl[rl.length - 1]] : ''}</span></li>`;
+  }).join('') + (reroll ? `<li style="animation-delay:${250 + g.order.length * 380}ms;background:none;justify-content:center"><small>흐린 글씨는 같은 게 나와서 다시 던진 거예요</small></li>` : '');
+  const dur = 250 + g.order.length * 380 + (g.settings.ability ? 3200 : 1400);
+  $('ordOv').hidden = false;
+  A.animUntil = Math.max(A.animUntil, Date.now() + dur);
+  clearTimeout(A.ordT);
+  A.ordT = setTimeout(hideOrder, dur);
+}
+function hideOrder() {
+  clearTimeout(A.ordT);
+  if ($('ordOv').hidden) return;
+  $('ordOv').hidden = true;
+  A.animUntil = Math.min(A.animUntil, Date.now());
+  render();
+}
+$('ordGo').addEventListener('click', hideOrder);
+
+// ---------- 게임 끝: 순위·캐릭터 바꾸기·한 판 더 ----------
+function presentDoc(id) {
+  const d = A.plist.find((p) => p.id === id);
+  return d && (id === A.me || Date.now() - lastSeen(d) < STALE) ? d : null;
+}
+// 한 판 더에 낄 사람: 이번 판에서 안 나갔고, 아직 방에 있는 사람
+const eligibleAgain = (g) => g.players.filter((p) => !p.out && presentDoc(p.id));
+function renderEnd(g, local, anim) {
+  const over = g.win != null, peek = over && A.peek === g.id;
+  $('win').hidden = !over || peek || anim;
+  $('peekBar').hidden = !(over && peek);
+  if (!over) { if (A.peek) A.peek = null; return; }
+  const team = g.settings.mode === 'team', ws = g.sides[g.win];
+  $('winT').textContent = ws.name + ' 승리!';
+  $('winF').innerHTML = team
+    ? ws.members.map((m) => faceHTML(g.players[m].ch, ws.color, 64, g.players[m].name)).join('')
+    : faceHTML(ws.ch, ws.color, 96, ws.name);
+  const online = !local;
+  const elig = online ? eligibleAgain(g) : [];
+  const yes = (id) => { const d = presentDoc(id); return !!(d && d.again === g.id); };
+  $('rankList').innerHTML = E.rank(g).map((r) => {
+    const sd = g.sides[r.s];
+    const faces = team ? sd.members.map((m) => faceHTML(g.players[m].ch, sd.color, 30, g.players[m].name)).join('') : faceHTML(sd.ch, sd.color, 40, sd.name);
+    const medal = ['🥇', '🥈', '🥉'][r.place - 1] || r.place + '등';
+    const info = r.out ? '나감' : r.done === r.total ? '말 다 났어요' : `난 말 ${r.done}/${r.total} · 남은 ${r.left}칸`;
+    const nm = team ? `${sd.name} · ${sd.members.map((m) => g.players[m].name).join(', ')}` : sd.name;
+    let tag = '';
+    if (online) {
+      const mem = sd.members.map((m) => g.players[m]).filter((p) => !p.out && presentDoc(p.id));
+      const n = mem.filter((p) => yes(p.id)).length;
+      tag = !mem.length ? '<span class="wait">나감</span>' : n === mem.length ? '<span class="ok">✓ 한 판 더</span>' : team ? `<span class="wait">✓ ${n}/${mem.length}</span>` : '<span class="wait">고민 중…</span>';
+    }
+    let cash = '';
+    if (online && moneyOn()) {
+      const nW = Math.max(1, g.sides[g.win].members.filter((m) => !g.players[m].out).length);
+      const net = r.win ? Math.floor((100 * g.players.length) / nW) - 100 : -100;
+      cash = `<span class="money ${net >= 0 ? 'up' : 'dn'}">${net >= 0 ? '+' : '−'}${won(Math.abs(net))}</span>`;
+    }
+    return `<li class="${r.win ? 'w' : ''}"><span class="pl">${medal}</span>${faces}<span class="nm"><b>${esc(nm)}</b><small>${info}</small></span>${cash}${tag}</li>`;
+  }).join('');
+  const meIn = online && elig.some((p) => p.id === A.me);
+  const myDoc = meIn ? presentDoc(A.me) : null;
+  $('endMe').hidden = !meIn || !CHARS.length;
+  if (meIn) {
+    const myCh = myDoc.ch || (g.players.find((p) => p.id === A.me) || {}).ch || null;
+    $('endPick').innerHTML = CHARS.map((c) => `<button type="button" data-endch="${c.id}" aria-pressed="${myCh === c.id}" aria-label="${esc(c.name)}"><img src="${c.src}" alt=""><small>${esc(c.name)}${g.settings.ability && E.ABIL[c.id] ? ' · ' + esc(E.ABIL[c.id].name) : ''}</small></button>`).join('');
+  }
+  if (local) {
+    $('againBtn').hidden = false; $('againBtn').disabled = false; $('againBtn').textContent = '한 판 더';
+    $('endLeave').hidden = true; $('endChat').hidden = true;
+    $('toLobbyBtn').hidden = false; $('toLobbyBtn').textContent = '설정으로';
+    $('againNote').textContent = ''; $('myMoney').hidden = true;
+    return;
+  }
+  const acc = elig.filter((p) => yes(p.id));
+  const broke = moneyOn() && A.acct && A.acct.coins < 100;
+  $('myMoney').hidden = !(moneyOn() && A.acct);
+  if (A.acct) $('myMoney').textContent = `내 돈 ${won(A.acct.coins)}`;
+  $('againBtn').hidden = !meIn;
+  $('againBtn').textContent = broke && !(myDoc && myDoc.again === g.id) ? '돈이 모자라요 · 🥚 알까기' : myDoc && myDoc.again === g.id ? '수락함 ✓ (누르면 취소)' : '한 판 더 할래요';
+  $('endLeave').hidden = false;
+  $('endChat').hidden = !(A.on.db && meIn);
+  $('toLobbyBtn').hidden = !isHost(); $('toLobbyBtn').textContent = '대기실로';
+  const waiting = elig.filter((p) => !yes(p.id)).map((p) => p.name);
+  $('againNote').textContent = elig.length < 2 ? '같이 할 사람이 2명 이상 있어야 해요'
+    : !waiting.length ? '모두 수락! 곧 시작해요'
+    : `한 판 더 수락 ${acc.length}/${elig.length} · 기다리는 중: ${waiting.join(', ')}`;
+  tryRematch(g, elig, acc);
+}
+function tryRematch(g, elig, acc) {
+  if (!A.room || A.room.status !== 'playing' || elig.length < 2 || acc.length !== elig.length) return;
+  const leader = elig.find((p) => p.id === A.room.host) || elig[0];
+  if (leader.id !== A.me || A.rematchFor === g.id) return;
+  A.rematchFor = g.id;
+  const players = elig.map((p) => { const d = presentDoc(p.id) || {}; return { id: p.id, name: d.name || p.name, ch: d.ch || null }; });
+  const s = A.room.settings || DEF;
+  let ng;
+  try { ng = E.newGame({ players, ...s, teamOf: A.room.teamOf || {} }); }
+  catch (err) { try { ng = E.newGame({ players, ...s, teamOf: {} }); } catch (e2) { toast(e2.message); return; } }
+  const myNm = (presentDoc(A.me) || {}).name || myName();
+  commit((d) => {
+    if (d.status !== 'playing' || !d.game || d.game.id !== g.id) return;
+    d.game = ng;
+    if (!elig.some((p) => p.id === d.host)) { d.host = A.me; d.hostName = myNm; }
+  });
+}
+$('endPick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-endch]'); if (!b) return;
+  const ch = b.dataset.endch;
+  A.plist = A.plist.map((p) => (p.id === A.me ? { ...p, ch } : p));
+  myUpdate({ ch }); render();
+});
+$('endLeave').addEventListener('click', () => goStart());
+$('endChat').addEventListener('click', () => openChat());
+$('peekBtn').addEventListener('click', () => { const g = G(); if (g) { A.peek = g.id; render(); } });
+$('peekBar').addEventListener('click', () => { A.peek = null; render(); });
+
+// ---------- 제한시간: 시간이 다 되면 자동으로 던지거나 옮긴다 ----------
+function timeLeft(g) {
+  if (!g || g.win != null || !g.settings || !g.settings.timer || !g.tt) return null;
+  return g.tt + g.settings.timer * 1000 - Date.now();
+}
+function paintTimer(g) {
+  const el = $('tmr'); if (!el) return;
+  const left = timeLeft(g);
+  if (left == null) { el.textContent = ''; return; }
+  const sec = Math.max(0, Math.min(g.settings.timer, Math.ceil(left / 1000)));
+  el.textContent = '⏱ ' + sec;
+  el.classList.toggle('hot', sec <= 10);
+}
+// 시간 초과 때 고르는 수: 잡기 > 내보내기 > 많이 가는 수
+function bestMove(x) {
+  const cur = E.current(x); let best = null;
+  x.pend.forEach((r, ri) => E.legal(x, ri).forEach((o) => {
+    const opp = o.dest !== 'END' && x.pieces.some((p) => p.pos === o.dest && p.s !== cur.s);
+    const mine = o.dest !== 'END' && x.pieces.some((p) => p.pos === o.dest && p.s === cur.s);
+    const pc = x.pieces.find((p) => p.s === cur.s && p.pos === o.src) || { pos: 'H', tr: [] };
+    const after = o.dest === 'END' ? 0 : E.remain({ pos: o.dest, tr: [o.path[o.path.length - 2] || o.src] });
+    const sc = (opp ? 1000 : 0) + (o.dest === 'END' ? 600 : 0) + (mine ? 40 : 0) + (E.remain(pc) - after) * o.n;
+    if (!best || sc > best.sc) best = { sc, ri, src: o.src, alt: o.alt };
+  }));
+  return best;
+}
+function autoStep(x) {
+  if (!x || x.win != null) return x;
+  if (x.phase === 'throw') return E.throwSticks(x, undefined, 0.45);
+  if (x.phase === 'move') { const m = bestMove(x); return m ? E.move(x, m.ri, m.src, m.alt) : E.skip(x); }
+  return x;
+}
+function timerTick() {
+  const g = G();
+  if (!g || !(A.screen === 'online' || A.screen === 'localgame')) return;
+  paintTimer(g);
+  const left = timeLeft(g);
+  if (left == null || left > 0 || Date.now() < A.animUntil || HOLD.on) return;
+  const key = g.id + ':' + g.seq;
+  if (canAct()) {
+    if (A.autoFor === key) return;
+    A.autoFor = key; A.sel = { ri: 0, src: null };
+    toast(g.phase === 'throw' ? '⏱ 시간이 다 돼서 자동으로 던졌어요' : '⏱ 시간이 다 돼서 자동으로 옮겼어요');
+    act((x) => (x.seq === g.seq ? autoStep(x) : x));
+    return;
+  }
+  // 그 사람 화면이 꺼져 있으면 방장이 대신 (6초 더 기다린 뒤)
+  if (A.screen === 'online' && left <= -6000 && isHost() && A.autoFor !== key + 'h') {
+    A.autoFor = key + 'h';
+    commit((d) => { if (d.game && d.game.id === g.id && d.game.seq === g.seq && d.game.win == null) d.game = autoStep(d.game); });
+  }
+}
+setInterval(timerTick, 250);
+
+function moneyHooks(g) {
+  if (!moneyOn() || !A.acct || A.screen !== 'online') return;
+  const meP = g.players.find((p) => p.id === A.me); if (!meP) return;
+  if (g.win == null && !meP.out && A.betFor !== g.id) {
+    A.betFor = g.id;
+    rpc('yut_bet', { p_token: A.acct.token, p_game: g.id }).then((r) => setCoins(r.coins)).catch((e) => {
+      if (e.code === 'no_money') toast('돈이 모자라서 이번 판은 돈을 안 걸었어요');
+      else if (e.code === 'no_session') sessionLost();
+    });
+  }
+  if (g.win != null && A.settleFor !== g.id) {
+    A.settleFor = g.id;
+    const ws = g.sides[g.win].members.map((m) => g.players[m]).filter((p) => !p.out).map((p) => p.id).filter(isUuid);
+    rpc('yut_settle', { p_token: A.acct.token, p_game: g.id, p_winners: ws }).then((r) => setCoins(r.coins)).catch((e) => { if (e.code === 'no_session') sessionLost(); });
+  }
+}
+// 캐릭터 능력 설명 창 (게임 중 언제든)
+function abilityDialog(g, focus) {
+  const rows = g.order.map((s) => {
+    const sd = g.sides[s];
+    return sd.members.map((m) => {
+      const p = g.players[m], ab = E.ABIL[p.ch]; if (!ab) return '';
+      const extra = p.ch === 'gyeongmin' ? ` · 남은 ${(g.saves || [])[s] || 0}번` : p.ch === 'hanna' ? ` · 남은 ${(g.rolls || [])[s] || 0}번` : '';
+      return `<li class="${s === focus ? 'hl' : ''}">${faceHTML(p.ch, sd.color, 40, p.name)}<div><b>${esc(p.name)}${p.id === A.me && A.screen === 'online' ? ' (나)' : ''}</b><span class="an">${esc(ab.name)}${extra}</span><small>${esc(ab.desc)}</small></div></li>`;
+    }).join('');
+  }).join('');
+  dialog(`<h2>캐릭터 능력</h2><ul class="abl">${rows}</ul>`, []);
+}
+$('sides').addEventListener('click', (e) => { const li = e.target.closest('[data-side]'); const g = G(); if (li && g && g.settings.ability) abilityDialog(g, +li.dataset.side); });
+$('sides').addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const li = e.target.closest('[data-side]'); const g = G(); if (li && g && g.settings.ability) { e.preventDefault(); abilityDialog(g, +li.dataset.side); } });
+
 function renderGame() {
   const g = G(); if (!g) return;
+  moneyHooks(g);
   if (g.id !== A.gid) {
     A.gid = g.id; A.seenThrow = g.last ? g.last.seq : 0; A.seenMove = g.lm ? -1 : 0; A.sel = { ri: 0, src: null };
     drawSticks(g.last, false, g.settings.backdo);
+    if (g.seq === 0 && g.ordr && Math.abs(Date.now() - (g.made || 0)) < 30000) showOrder(g);
+    else if (!$('ordOv').hidden) hideOrder();
   }
   const ls = g.last ? g.last.seq : 0;
   if (ls !== A.seenThrow) { const an = A.seenThrow !== -1 && ls > A.seenThrow; A.seenThrow = ls; drawSticks(g.last, an, g.settings.backdo); }
   const ms = g.lm ? g.lm.seq : 0;
-  if (ms !== A.seenMove) { const an = A.seenMove !== -1 && ms > A.seenMove; A.seenMove = ms; drawTrace(g.lm, an, g.lm ? g.sides[g.lm.s].color : '#fff'); }
+  if (ms !== A.seenMove) {
+    const an = A.seenMove !== -1 && ms > A.seenMove; A.seenMove = ms;
+    if (an && g.lm && g.lm.path) startMove(g, g.lm);
+    else { drawTrace(g.lm, false); $('fx').innerHTML = ''; A.mv = null; }
+  }
 
   const cur = E.current(g), mine = canAct(), local = A.screen === 'localgame';
   const anim = Date.now() < A.animUntil;
@@ -911,6 +1465,7 @@ function renderGame() {
     head = local ? `${cur.player.name} 차례` : me ? '내 차례!' : `${cur.player.name} 차례`;
     if (g.settings.mode === 'team') head += ` · ${cur.side.name}`;
     if (g.phase === 'throw') sub = g.pend.length ? `모은 결과 ${g.pend.map((r) => E.NAME[r]).join(' · ')} — 한 번 더 던져요` : (mine || local ? '꾹 눌렀다가 놓아서 던지세요' : '윷을 던지는 중…');
+    else if (mine && sel.src && otherRolls(g, sel.ri, sel.src).length) sub = [g.pend[sel.ri], ...otherRolls(g, sel.ri, sel.src).map((x) => g.pend[x.j])].map((r) => E.NAME[r]).join('·') + ' 중 먼저 쓸 자리를 판에서 누르세요';
     else sub = mine ? (sel.src ? `${E.NAME[g.pend[sel.ri]]} → ${selOpt && selOpt.dest === 'END' ? '나기' : (E.BIG[selOpt && selOpt.dest] || '여기')}` : '옮길 말을 누르세요 (반짝이는 테두리)') : '말을 옮기는 중…';
     if (abil(cur.pi)) sub += ` · 능력: ${abil(cur.pi).name}`;
     if (gone) sub = `${cur.player.name} 연결이 끊긴 것 같아요 · ${gone}초 뒤 빼고 계속해요`;
@@ -919,11 +1474,12 @@ function renderGame() {
   const tface = g.win != null
     ? (g.settings.mode === 'team' ? faceHTML(null, g.sides[g.win].color, 60, g.sides[g.win].name) : faceHTML(g.sides[g.win].ch, g.sides[g.win].color, 60, g.sides[g.win].name))
     : faceHTML(cur.player.ch, cur.side.color, 60, cur.player.name);
-  tn.innerHTML = `<div class="tb">${tface}<div><div class="disp">${esc(head)}</div><p>${esc(sub)}</p></div></div>`;
+  tn.innerHTML = `<div class="tb">${tface}<div><div class="disp">${esc(head)}</div><p>${esc(sub)}</p></div><span class="tmr" id="tmr"></span></div>`;
+  paintTimer(g);
 
   // 모은 결과
   $('pend').innerHTML = g.phase === 'move' && g.pend.length && !anim
-    ? `<span class="lab">쓸 결과</span>` + g.pend.map((r, i) => {
+    ? `<span class="lab">${mine && new Set(g.pend).size > 1 ? '먼저 쓸 것' : '쓸 결과'}</span>` + g.pend.map((r, i) => {
         const ok = E.legal(g, i).length > 0;
         return `<button class="chip ${ok ? '' : 'no'}" data-ri="${i}" aria-pressed="${mine && i === sel.ri}" ${mine && ok ? '' : 'disabled'}>${E.NAME[r]}</button>`;
       }).join('')
@@ -956,29 +1512,24 @@ function renderGame() {
   }
   $('acts').hidden = over;
 
-  // 승리
-  $('win').hidden = !over;
-  if (over) {
-    $('winT').textContent = g.sides[g.win].name + ' 승리!';
-    const ws = g.sides[g.win];
-    $('winF').innerHTML = g.settings.mode === 'team'
-      ? ws.members.map((m) => faceHTML(g.players[m].ch, ws.color, 76, g.players[m].name)).join('')
-      : faceHTML(ws.ch, ws.color, 128, ws.name);
-    const can = local || isHost();
-    $('againBtn').hidden = !can; $('toLobbyBtn').hidden = !can;
-    $('toLobbyBtn').textContent = local ? '설정으로' : '대기실로';
-  }
+  renderEnd(g, local, anim);
 
   // 윷판 위 말
   const at = {};
   g.pieces.forEach((p) => { if (X[p.pos]) { (at[p.pos] = at[p.pos] || { s: p.s, n: 0 }).n++; } });
+  const mv = A.mv && Date.now() < A.mv.until && g.lm && g.lm.seq === A.mv.seq ? A.mv : null;
+  if (mv) {
+    const hide = (k, s, n) => { if (at[k] && at[k].s === s) { at[k].n -= n; if (at[k].n <= 0) delete at[k]; } };
+    hide(g.lm.dest, g.lm.s, g.lm.n || 1);
+    (g.lm.vic || []).forEach((v) => { if (v.to !== 'H') hide(v.to, v.s, v.n); });
+  }
   const srcs = new Set(opts.map((o) => o.src));
   let dyn = '';
   for (const k of Object.keys(at)) {
     const sd = g.sides[at[k].s], [x, y] = X[k];
-    const pick = mine && srcs.has(k);
-    if (pick) dyn += `<circle class="mv" cx="${x}" cy="${y}" r="6.3"/>`;
-    if (pick && sel.src === k) dyn += `<circle cx="${x}" cy="${y}" r="6.6" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+    const pick = mine && !mv && srcs.has(k);
+    if (pick) dyn += `<circle class="mv" cx="${x}" cy="${y}" r="7.2"/>`;
+    if (pick && sel.src === k) dyn += `<circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="#fff" stroke-width="1.2"/>`;
     dyn += tokenSVG(x, y, sd.color, initial(sd.name), at[k].n, pick ? `data-src="${k}" role="button" aria-label="${esc(sd.name)} 말 ${at[k].n}개"` : '', sd.ch);
   }
   if (selOpt) {
@@ -989,8 +1540,18 @@ function renderGame() {
       dyn += `<g class="gh" data-go="${i}" role="button" aria-label="능력으로 이동"><circle cx="${x}" cy="${y}" r="4.6" fill="none" stroke="${col}" stroke-width=".9" stroke-dasharray="1 1"/><text x="${x}" y="${y + 1.2}" text-anchor="middle" font-size="3" fill="#5a3b16" font-family="Black Han Sans">${o.alt ? '능력' : '보통'}</text></g>`;
     });
     selOpt.path.forEach((k) => { if (X[k] && k !== selOpt.dest) dyn += `<circle cx="${X[k][0]}" cy="${X[k][1]}" r="1.1" fill="${col}" opacity=".9"/>`; });
-    if (selOpt.dest === 'END') dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="말 내보내기"><rect x="83" y="103" width="18" height="7" rx="3.5" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="92" y="107.9" text-anchor="middle" font-size="4" fill="#fff" font-family="Black Han Sans">나기</text></g>`;
-    else { const [x, y] = X[selOpt.dest]; dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="여기로 이동"><circle cx="${x}" cy="${y}" r="5" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="1" stroke-dasharray="1.6 1"/><text x="${x}" y="${y + 1.3}" text-anchor="middle" font-size="3.4" fill="#fff" font-family="Black Han Sans">여기</text></g>`; }
+    const rn = E.NAME[g.pend[sel.ri]];
+    // 다른 결과(예: 윷을 골라 둔 상태의 개)로 갈 자리: 누르면 그 결과로 바로 옮긴다
+    let endK = 1;
+    otherRolls(g, sel.ri, sel.src).forEach(({ j, o }) => {
+      const nm = E.NAME[g.pend[j]];
+      if (o.dest === 'END') { const x0 = 83 - 20 * endK++; dyn += `<g class="gh" data-gori="${j}" role="button" aria-label="${nm}(으)로 말 내보내기"><rect x="${x0}" y="103" width="18" height="7" rx="3.5" fill="#fff8e6" stroke="${col}" stroke-width=".8" stroke-dasharray="1.4 .8"/><text x="${x0 + 9}" y="107.9" text-anchor="middle" font-size="3.6" fill="#5a3b16" font-family="Black Han Sans">${nm} 나기</text></g>`; return; }
+      if (o.dest === selOpt.dest || !X[o.dest]) return;
+      const [x, y] = X[o.dest];
+      dyn += `<g class="gh" data-gori="${j}" role="button" aria-label="${nm}(으)로 여기 이동"><circle cx="${x}" cy="${y}" r="5.8" fill="#fff8e6" fill-opacity=".55" stroke="${col}" stroke-width="1.1" stroke-dasharray="1.6 1"/><text x="${x}" y="${y + 1.6}" text-anchor="middle" font-size="4.6" fill="#3a2508" stroke="#fff8e6" stroke-width="1" paint-order="stroke" font-family="Black Han Sans">${nm}</text></g>`;
+    });
+    if (selOpt.dest === 'END') dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="${rn}(으)로 말 내보내기"><rect x="83" y="103" width="18" height="7" rx="3.5" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="92" y="107.9" text-anchor="middle" font-size="3.6" fill="#fff" font-family="Black Han Sans">${rn} 나기</text></g>`;
+    else { const [x, y] = X[selOpt.dest]; dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="${rn}(으)로 여기 이동"><circle cx="${x}" cy="${y}" r="5.8" fill="${col}" fill-opacity=".6" stroke="${col}" stroke-width="1.1" stroke-dasharray="1.6 1"/><text x="${x}" y="${y + 1.6}" text-anchor="middle" font-size="4.6" fill="#fff" stroke="${col}" stroke-width="1" paint-order="stroke" font-family="Black Han Sans">${rn}</text></g>`; }
   }
   $('dyn').innerHTML = dyn;
 
@@ -1014,7 +1575,8 @@ function renderGame() {
       });
       if (names.length) counts += ' · ' + names.join(', ');
     }
-    return `<li class="${si === cur.s && !over ? 'now' : ''} ${sd.out ? 'out' : ''}" style="--c:${sd.color}">${faceHTML(sd.ch, sd.color, 36, sd.name)}<strong>${esc(sd.name)}${sd.out ? ' (나감)' : ''}</strong>` +
+    const abBtn = g.settings.ability ? ` data-side="${si}" role="button" tabindex="0" aria-label="${esc(sd.name)} 능력 보기"` : '';
+    return `<li class="${si === cur.s && !over ? 'now' : ''} ${sd.out ? 'out' : ''} ${abBtn ? 'abl-on' : ''}" style="--c:${sd.color}"${abBtn}>${faceHTML(sd.ch, sd.color, 36, sd.name)}<strong>${esc(sd.name)}${sd.out ? ' (나감)' : ''}${abBtn ? ' <span class="ainfo">능력ⓘ</span>' : ''}</strong>` +
       (g.settings.mode === 'team' ? `<small class="mem">${mem}</small>` : (!local && A.on.nr ? `<small>${mem}</small>` : '')) +
       `<div class="pips" title="빈 원 대기 · 흐린 원 판 위 · 찬 원 났음">${sd.out ? '' : pips}</div><small>${counts}</small></li>`;
   }).join('');
@@ -1060,6 +1622,23 @@ $('pend').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ri]'); if (!b || !canAct()) return;
   A.sel = { ri: +b.dataset.ri, src: null }; render();
 });
+// 지금 고른 결과 말고, 가진 다른 결과(값이 다른 것만)로 이 말을 옮길 수 있는 자리
+function otherRolls(g, ri, src) {
+  const seen = new Set([g.pend[ri]]), out = [];
+  g.pend.forEach((r, j) => {
+    if (seen.has(r)) return; seen.add(r);
+    const o = E.legal(g, j).find((x) => x.src === src && !x.alt);
+    if (o) out.push({ j, o });
+  });
+  return out;
+}
+function moveWith(j) {
+  const g = G(); if (!g || !canAct() || g.phase !== 'move') return;
+  const src = A.sel.src, o = E.legal(g, j).find((x) => x.src === src && !x.alt);
+  if (!o) return;
+  A.sel = { ri: 0, src: null, oi: 0 };
+  act((x) => E.move(x, j, src, 0));
+}
 function pickSrc(src) {
   const g = G(); if (!g || !canAct() || g.phase !== 'move') return;
   if (!E.legal(g, A.sel.ri).some((o) => o.src === src)) return;
@@ -1082,6 +1661,7 @@ $('altBtn').addEventListener('click', () => {
 });
 $('board').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'); if (go) { doMove(+go.dataset.go); return; }
+  const gj = e.target.closest('[data-gori]'); if (gj) { moveWith(+gj.dataset.gori); return; }
   const s = e.target.closest('[data-src]'); if (s) pickSrc(s.dataset.src);
 });
 $('homeBtn').addEventListener('click', () => pickSrc('H'));
@@ -1093,10 +1673,13 @@ $('againBtn').addEventListener('click', () => {
     const L = A.local, n = L.settings.teams, teamOf = {};
     players.forEach((p, i) => { teamOf[p.id] = L.teamOf[i] != null && L.teamOf[i] < n ? L.teamOf[i] : i % n; });
     A.lg = E.newGame({ players, ...L.settings, teamOf }); render();
-  } else if (isHost()) {
-    const s = A.room.settings || DEF;
-    let ng; try { ng = E.newGame({ players, ...s, teamOf: A.room.teamOf || {} }); } catch (err) { toast(err.message); return; }
-    commit((d) => { d.game = ng; d.status = 'playing'; });
+  } else {
+    // 온라인: 다 같이 수락하면 시작 (수락/취소 토글)
+    const d = presentDoc(A.me); if (!d || g.win == null) return;
+    if (moneyOn() && A.acct && A.acct.coins < 100 && d.again !== g.id) { openEgg(); return; }
+    const again = d.again === g.id ? null : g.id;
+    A.plist = A.plist.map((p) => (p.id === A.me ? { ...p, again } : p));
+    myUpdate({ again }); render();
   }
 });
 $('toLobbyBtn').addEventListener('click', () => {
@@ -1105,6 +1688,7 @@ $('toLobbyBtn').addEventListener('click', () => {
 });
 function openMenu() {
   const g = G(), btns = [];
+  if (g && g.settings && g.settings.ability) btns.push({ t: '캐릭터 능력 보기', fn: () => abilityDialog(g, -1) });
   if (A.screen === 'online') {
     btns.push({ t: '방 코드 복사', fn: () => $('copyBtn').click() });
     if (isHost() && g && g.win == null) {
@@ -1134,6 +1718,8 @@ function render() {
   $('pill').hidden = !(A.screen === 'online' || A.screen === 'localgame');
   $('pillCode').textContent = A.screen === 'online' ? (A.code || '') : '폰 하나';
   if (scr !== 'start') stopRooms();
+  if (scr !== 'game') { $('win').hidden = true; $('peekBar').hidden = true; if (!$('ordOv').hidden) { $('ordOv').hidden = true; clearTimeout(A.ordT); } } // 게임 화면 밖에선 결과·순서 창을 닫는다
+  renderChatButtons();
   if (scr === 'start') renderStart();
   else if (scr === 'local') renderLocal();
   else if (scr === 'lobby') renderLobby();
@@ -1170,6 +1756,95 @@ setInterval(() => {
   caretake();
   render();
 }, 5000);
+
+// ---------- 채팅·감정표현 ----------
+// 각자 자기 참가자 문서에 최근 말 6개(msgs)와 마지막 감정표현(emo)을 남기고, 다른 사람 것을 모아 보여 준다
+const EMOS = ['😂', '😭', '😡', '😱', '👍', '🔥', '🙏', '😎', '🤔', '💩'];
+const PHRASES = ['ㅋㅋㅋㅋ', '빨리 던져~', '나이스!', '아 진짜…', '봐주라 ㅠ', '복수한다', 'GG'];
+// 휴대폰마다 시계가 조금씩 달라서, 시간 대신 '처음 보는 말인지'로 새 말을 가린다
+A.chat = { open: false, keys: new Set(), init: false, unread: 0, mine: null, all: [], last: 0 };
+const ckey = (m) => m.id + ':' + m.t + (m.e ? 'e' : 'x');
+const chFace = (pid) => {
+  const g = A.room && A.room.game, gp = g && g.players.find((p) => p.id === pid);
+  const pp = A.plist.find((p) => p.id === pid);
+  return (gp && gp.ch) || (pp && pp.ch) || null;
+};
+function readChat() {
+  const all = [];
+  A.plist.forEach((p) => {
+    if (!p || typeof p.id !== 'string') return;
+    (Array.isArray(p.msgs) ? p.msgs : []).forEach((m) => { if (m && typeof m.x === 'string' && typeof m.t === 'number') all.push({ t: m.t, x: m.x.slice(0, 60), id: p.id, name: String(p.name || '') }); });
+    if (p.emo && typeof p.emo.e === 'string' && typeof p.emo.t === 'number' && EMOS.includes(p.emo.e)) all.push({ t: p.emo.t, e: p.emo.e, id: p.id, name: String(p.name || '') });
+  });
+  all.sort((a, b) => a.t - b.t);
+  const fresh = A.chat.init;
+  all.forEach((m) => {
+    const k = ckey(m);
+    if (A.chat.keys.has(k)) return;
+    A.chat.keys.add(k);
+    if (fresh && m.id !== A.me) { showBubble(m); if (!A.chat.open) A.chat.unread++; }
+  });
+  if (A.plist.length) A.chat.init = true; // 들어오기 전에 오간 말은 말풍선 없이 목록에만
+  A.chat.all = all.slice(-40);
+  if (A.chat.open) renderChatList();
+}
+function showBubble(m) {
+  const box = $('bubbles');
+  while (box.children.length >= 3) box.firstChild.remove();
+  const el = document.createElement('div');
+  el.className = 'bub';
+  el.innerHTML = faceHTML(chFace(m.id), '#3e7bfa', 30, m.name) + `<b>${esc(m.name)}</b>` + (m.e ? `<span class="emo">${m.e}</span>` : `<span>${esc(m.x)}</span>`);
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 4100);
+}
+function renderChatList() {
+  const list = A.chat.all;
+  $('chatList').innerHTML = list.length ? list.map((m) => `<li class="${m.id === A.me ? 'me' : ''}">${faceHTML(chFace(m.id), '#3e7bfa', 30, m.name)}<div class="m"><small>${esc(m.name)}</small>${m.e ? `<span class="big">${m.e}</span>` : esc(m.x)}</div></li>`).join('')
+    : '<li class="empty">아직 아무 말도 없어요. 첫 마디를 던져 보세요!</li>';
+  const l = $('chatList'); l.scrollTop = l.scrollHeight;
+}
+function renderChatButtons() {
+  const on = A.screen === 'online' && !!A.code && !!A.on.db && A.plist.some((p) => p.id === A.me);
+  for (const id of ['chatBtn', 'chatBtn2']) {
+    const b = $(id); b.hidden = !on;
+    const bd = b.querySelector('.badge'); bd.hidden = !A.chat.unread; bd.textContent = A.chat.unread > 9 ? '9+' : String(A.chat.unread);
+  }
+  if (!on && A.chat.open) { A.chat.open = false; $('chat').hidden = true; }
+}
+function sendChat(x, e) {
+  const now = Date.now();
+  if (!A.code) return;
+  // 연타 방지: 감정표현·빠른 말은 0.7초 안에 또 누르면 무시, 직접 쓴 말은 잠깐 기다렸다 보낸다
+  if (now - A.chat.last < 700) { if (!e) setTimeout(() => sendChat(x), 700 - (now - A.chat.last) + 20); return; }
+  A.chat.last = now;
+  const meDoc = A.plist.find((p) => p.id === A.me); if (!meDoc) return;
+  let patch;
+  if (e) patch = { emo: { e, t: now } };
+  else {
+    const text = String(x || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!text) return;
+    A.chat.mine = (A.chat.mine || (Array.isArray(meDoc.msgs) ? meDoc.msgs : [])).concat({ t: now, x: text }).slice(-6);
+    patch = { msgs: A.chat.mine };
+  }
+  A.plist = A.plist.map((p) => (p.id === A.me ? { ...p, ...patch } : p));
+  const mm = e ? { t: now, e, id: A.me, name: meDoc.name } : { t: now, x: patch.msgs[patch.msgs.length - 1].x, id: A.me, name: meDoc.name };
+  A.chat.keys.add(ckey(mm));
+  showBubble(mm);
+  readChat();
+  myUpdate(patch);
+}
+$('emoRow').innerHTML = EMOS.map((e) => `<button type="button" data-emo="${e}" aria-label="감정표현 ${e}">${e}</button>`).join('');
+$('phrRow').innerHTML = PHRASES.map((x) => `<button type="button" data-phr="${esc(x)}">${esc(x)}</button>`).join('');
+// 게임 중에는 감정표현을 누르면 창을 닫아서 바로 판이 보이게
+const afterEmote = () => { if (A.room && A.room.status === 'playing') closeChat(); };
+$('emoRow').addEventListener('click', (ev) => { const b = ev.target.closest('[data-emo]'); if (b) { sendChat(null, b.dataset.emo); afterEmote(); } });
+$('phrRow').addEventListener('click', (ev) => { const b = ev.target.closest('[data-phr]'); if (b) { sendChat(b.dataset.phr); afterEmote(); } });
+$('chatForm').addEventListener('submit', (ev) => { ev.preventDefault(); const v = $('chatIn').value; if (v.trim()) { sendChat(v); $('chatIn').value = ''; } });
+function openChat() { A.chat.open = true; A.chat.unread = 0; $('chat').hidden = false; renderChatList(); renderChatButtons(); }
+function closeChat() { A.chat.open = false; $('chat').hidden = true; renderChatButtons(); }
+$('chatBtn').addEventListener('click', () => (A.chat.open ? closeChat() : openChat()));
+$('chatBtn2').addEventListener('click', () => (A.chat.open ? closeChat() : openChat()));
+$('chatClose').addEventListener('click', closeChat);
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && A.chat.open) closeChat(); });
 
 function boot(data) {
   data = data || {};

@@ -126,7 +126,18 @@
     ready: loadLib().then(() => {
       const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
       const id = localId();
-      return { db: makeDb(sb), user: { id: async () => id, can: async () => true, isOwner: async () => false, canEdit: async () => false } };
+      // 회원·돈 함수 부르기 (supabase-money.sql 의 함수들)
+      const rpc = async (fn, args) => {
+        const { data, error } = await sb.rpc(fn, args || {});
+        if (error) {
+          const m = String(error.message || ''), c = String(error.code || '');
+          const missing = c === 'PGRST202' || c === '42883' || /Could not find the function|does not exist/i.test(m);
+          throw { code: missing ? 'not_set_up' : (m.match(/^[a-z_]+$/) ? m : 'unavailable'), message: m };
+        }
+        if (data && data.error) throw { code: data.error, message: data.error };
+        return data;
+      };
+      return { db: makeDb(sb), rpc, user: { id: async () => id, can: async () => true, isOwner: async () => false, canEdit: async () => false } };
     }),
   };
 })();

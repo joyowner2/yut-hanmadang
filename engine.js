@@ -169,6 +169,52 @@
     nextTurn(st);
   }
 
+  // 순서 정하기: 편마다 윷을 한 번씩 던져 큰 값부터. 같으면 그 사람들끼리 다시 던진다
+  function orderRoll(rand, backdo) {
+    const sticks = [0, 1, 2, 3].map(() => rand() < P_FLAT);
+    const n = sticks.filter(Boolean).length;
+    let v = n === 0 ? 5 : n;
+    if (n === 1 && sticks[0] && backdo) v = -1;
+    return v;
+  }
+  function decideOrder(n, rand, backdo) {
+    const rolls = Array.from({ length: n }, () => []);
+    const solve = (grp, depth) => {
+      grp.forEach((s) => rolls[s].push(orderRoll(rand, backdo)));
+      const last = (s) => rolls[s][rolls[s].length - 1];
+      const vals = [...new Set(grp.map(last))].sort((a, b) => b - a);
+      const groups = vals.map((v) => grp.filter((s) => last(s) === v)); // 다시 던지기 전에 먼저 묶어 둔다
+      const out = [];
+      groups.forEach((tie) => out.push(...(tie.length > 1 && depth < 6 ? solve(tie, depth + 1) : tie)));
+      return out;
+    };
+    return { order: solve(Array.from({ length: n }, (_, i) => i), 0), rolls };
+  }
+  // 남은 칸 수: 지금 자리에서 기본 길(모서리에 서 있으면 지름길)로 나갈 때까지
+  function remain(p) {
+    if (p.pos === 'D') return 0;
+    if (p.pos === 'X') return 99;
+    let cur = p.pos, prev = p.tr && p.tr.length ? p.tr[p.tr.length - 1] : null;
+    for (let k = 1; k <= 60; k++) {
+      const nx = step(cur, prev, k === 1);
+      if (nx === 'END') return k;
+      prev = cur; cur = nx;
+    }
+    return 60;
+  }
+  // 순위: 이긴 편 1등, 나머지는 난 말이 많은 순 → 남은 칸이 적은 순, 나간 편은 맨 뒤
+  function rank(st) {
+    const rows = st.sides.map((sd, s) => {
+      const ps = st.pieces.filter((p) => p.s === s);
+      return { s, done: ps.filter((p) => p.pos === 'D').length, total: ps.length, left: sd.out ? 0 : ps.reduce((a, p) => a + remain(p), 0), out: !!sd.out, win: s === st.win };
+    });
+    const key = (r) => [r.win ? 0 : 1, r.out ? 1 : 0, -r.done, r.left];
+    const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+    rows.sort(cmp);
+    rows.forEach((r, i) => { r.place = i > 0 && cmp(rows[i - 1], r) === 0 ? rows[i - 1].place : i + 1; });
+    return rows;
+  }
+
   function newGame(cfg, rand) {
     rand = rand || Math.random;
     const ps = cfg.players.slice(0, 6);
@@ -198,18 +244,22 @@
     sides.forEach((x, si) => x.members.forEach((m) => { players[m].side = si; }));
     const pieces = [];
     sides.forEach((x, si) => { for (let k = 0; k < nPieces; k++) pieces.push({ s: si, pos: 'H', tr: [] }); });
-    const order = sides.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const dec = decideOrder(sides.length, rand, cfg.backdo !== false);
+    const order = dec.order;
     const st = {
       id: Date.now().toString(36) + Math.floor(rand() * 1e6).toString(36),
-      settings: { mode: cfg.mode === 'team' ? 'team' : 'solo', pieces: nPieces, backdo: cfg.backdo !== false, exactGoal: !!cfg.exactGoal, nak: cfg.nak !== false, ability: !!cfg.ability },
+      settings: { mode: cfg.mode === 'team' ? 'team' : 'solo', pieces: nPieces, backdo: cfg.backdo !== false, exactGoal: !!cfg.exactGoal, nak: cfg.nak !== false, ability: !!cfg.ability,
+        timer: [0, 30, 60].includes(cfg.timer) ? cfg.timer : 30 }, // 한 번 던지기·옮기기 제한시간(초), 0 = 없음
       players, sides, pieces, order, ti: 0, mp: sides.map(() => 0),
       // 질긴 감자 남은 횟수 (편마다, 그 편에 이경민 캐릭터가 몇 명인지)
       saves: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'gyeongmin').length : 0)),
       // 데굴데굴 남은 횟수
       rolls: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'hanna').length * TUNE.hannaUses : 0)),
       tl: 1, pend: [], phase: 'throw', last: null, lm: null, log: [], win: null, seq: 0,
+      ordr: dec.rolls, made: Date.now(),
+      tt: Date.now() + (cfg.ability ? 6000 : 4000), // 지금 차례가 시작된 시각 (첫 판은 순서 정하기 보는 시간만큼 늦게)
     };
+    log(st, '순서 정하기: ' + order.map((i) => sides[i].name + ' ' + dec.rolls[i].map((v) => NAME[v]).join('→')).join(', '));
     log(st, '순서: ' + order.map((i) => sides[i].name).join(' → '));
     return st;
   }
@@ -310,7 +360,7 @@
     if (!w) return st0;
     st.pend.splice(ri, 1);
     let cap = 0;
-    const capNames = new Set();
+    const capNames = new Set(), vics = [];
     let joined = 0;
     const notes = [];
     if (r0 < 0 && r > 0) notes.push('두 얼굴! 빽도를 앞으로 썼어요');
@@ -325,6 +375,7 @@
         const vic = bySide[vs];
         cap += vic.length; capNames.add(st.sides[vs].name);
         const back = st.saves && st.saves[vs] > 0 ? potatoBack(st, vic, w.dest, movers) : null;
+        vics.push({ s: +vs, n: vic.length, to: back ? back.node : 'H' });
         if (back) {
           st.saves[vs] -= 1;
           vic.forEach((i) => { st.pieces[i].pos = back.node; st.pieces[i].tr = back.trail.slice(); });
@@ -336,7 +387,7 @@
       st.pieces.forEach((p) => { if (p.s === s && p.pos === w.dest) p.tr = w.trail.slice(); });
     }
     st.seq++;
-    st.lm = { path: [src].concat(w.path), s, cap: cap > 0, seq: st.seq };
+    st.lm = { path: [src].concat(w.path), s, cap: cap > 0, seq: st.seq, n: movers.length, dest: w.dest, vic: vics };
     const cnt = movers.length > 1 ? '말 ' + movers.length + '개' : '말';
     notes.forEach((m) => log(st, m)); // 능력 알림을 먼저 (기록은 최신이 위라서 결과 줄 바로 밑에 보임)
     if (w.dest === 'END') log(st, player.name + ': ' + cnt + ' 났어요!');
@@ -359,7 +410,10 @@
     return st;
   }
 
-  const api = { XY, BIG, NAME, ABIL, TUNE, nakChance, bigBonus, P_FLAT, leave, SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame, throwSticks, legal, move, skip, current, usable };
+  // 뭔가 바뀔 때마다 '이번 차례 시작 시각'을 새로 찍는다 (제한시간용)
+  const stamped = (f) => function (st0) { const r = f.apply(null, arguments); if (r && r !== st0) r.tt = Date.now(); return r; };
+  const api = { XY, BIG, NAME, ABIL, TUNE, nakChance, bigBonus, P_FLAT, leave: stamped(leave), SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame,
+    throwSticks: stamped(throwSticks), legal, move: stamped(move), skip: stamped(skip), current, usable, rank, remain, decideOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.YutEngine = api;
 })(typeof self !== 'undefined' ? self : this);
