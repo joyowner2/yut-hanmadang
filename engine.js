@@ -19,13 +19,34 @@
 
   const BIG = { O0: '참먹이', O5: '모', O10: '뒷모', O15: '찌모', C: '방' };
   const NAME = { '-1': '빽도', 0: '낙', 1: '도', 2: '개', 3: '걸', 4: '윷', 5: '모' };
-  // 힘(0~1)에 따른 낙 확률: 너무 세게 던지면 윷이 멍석 밖으로 나간다
-  function nakChance(pw) { return pw == null ? 0 : pw >= 0.92 ? 0.6 : pw >= 0.8 ? 0.25 : 0; }
+  // 실제 윷: 네 가락을 같이 던졌을 때 등이 나온 비율 0.421 (김·허 1995, 1,120회, 오창혁 2010 재인용)
+  // → 가락마다 배(평평한 면)가 나올 확률 0.579. 도 17.3% · 개 35.7% · 걸 32.7% · 윷 11.2% · 모 3.1%
+  const P_FLAT = 0.579;
+  // 힘(0~1)이 셀수록 낙도 잘 나고, 낙이 아니면 윷·모도 잘 나온다
+  function nakChance(pw) {
+    if (pw == null || pw < 0.6) return 0;
+    if (pw < 0.8) return (pw - 0.6) / 0.2 * 0.12;
+    if (pw < 0.92) return 0.12 + (pw - 0.8) / 0.12 * 0.23;
+    return Math.min(0.6, 0.35 + (pw - 0.92) / 0.08 * 0.25);
+  }
+  function bigBonus(pw) { return pw == null || pw <= 0.5 ? 0 : 0.3 * Math.pow((Math.min(1, pw) - 0.5) / 0.5, 1.5); }
   const SOLO_COLORS = ['#e5484d', '#3e7bfa', '#f5b700', '#2fa36b', '#9b5de5', '#12a4b5'];
   const TEAM_NAMES = ['홍팀', '청팀', '황팀'];
   const TEAM_COLORS = ['#e5484d', '#3e7bfa', '#f5b700'];
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  // ---- 캐릭터 능력 (순한 버전: 전부 자동, 내 말·내 윷에만) ----
+  const ABIL = {
+    taewon: { name: '햇빛 정수리', desc: '세게 던져도 낙이 조금 덜 나요' },
+    seoyoung: { name: '짐승 괴력', desc: '세게 던지면 윷·모가 조금 더 잘 나와요' },
+    soyun: { name: '두 얼굴', desc: '빽도를 앞으로 1칸(도)으로도 쓸 수 있어요' },
+    jinyoung: { name: '긴 코', desc: '내 말은 참먹이에 딱 멈춰도 나요' },
+    gyeongmin: { name: '질긴 감자', desc: '한 판에 한 번, 잡혀도 대기 대신 1칸 뒤로만 밀려요' },
+    hanna: { name: '데굴데굴', desc: '새 말을 꺼낼 때 1칸 더 갈 수 있어요 (한 판에 3번, 쓸지 말지 골라요)' },
+  };
+  const TUNE = { taewonNak: 0.85, seoyoungBonus: 1.12, hannaPlus: 1, hannaUses: 3, potatoSteps: 1 }; // 컴퓨터 대국으로 맞춘 값
+  const abilOf = (st, pi) => (st.settings.ability && st.players[pi] ? st.players[pi].ch : null);
 
   // 한 칸 앞으로. isStart: 이번 이동의 첫걸음인지(지름길은 멈춘 자리에서만 꺾는다)
   function step(node, prev, isStart) {
@@ -57,8 +78,9 @@
   }
 
   // pos에서 r만큼 이동. trail = 지나온 칸(빽도용). 결과 {dest, trail, path} 또는 null
-  function walk(pos, trail, r, settings) {
-    if (pos === 'D') return null;
+  // ab: 움직이는 사람의 능력 (hanna: 새 말 +1칸, jinyoung: 참먹이에 서도 남)
+  function walk(pos, trail, r, settings, ab) {
+    if (pos === 'D' || pos === 'X') return null;
     if (r < 0) {
       if (pos === 'H') return null;
       const t = trail.slice();
@@ -74,29 +96,68 @@
       if (cur === 'H') t = ['O0']; else t.push(cur);
       prev = cur; cur = nx; path.push(nx);
     }
-    if (settings && settings.exactGoal && cur === 'O0') { path.push('END'); return { dest: 'END', trail: [], path }; }
+    if (((settings && settings.exactGoal) || ab === 'jinyoung') && cur === 'O0') { path.push('END'); return { dest: 'END', trail: [], path }; }
     return { dest: cur, trail: t.slice(-40), path };
   }
 
+  // 편 s에서 지금 던질 사람(나간 사람은 건너뜀)
+  function memberAt(st, s) {
+    const m = st.sides[s].members;
+    for (let k = 0; k < m.length; k++) {
+      const i = (st.mp[s] + k) % m.length;
+      if (!st.players[m[i]].out) return { idx: i, pi: m[i] };
+    }
+    const i = st.mp[s] % m.length;
+    return { idx: i, pi: m[i] };
+  }
   function current(st) {
     const s = st.order[st.ti];
     const side = st.sides[s];
-    const pi = side.members[st.mp[s] % side.members.length];
+    const { pi } = memberAt(st, s);
     return { s, pi, player: st.players[pi], side };
   }
 
   function usable(st, r) {
-    const { s } = current(st);
-    return st.pieces.some((p) => p.s === s && p.pos !== 'D' && (r > 0 || p.pos !== 'H'));
+    const { s, pi } = current(st);
+    const two = r < 0 && abilOf(st, pi) === 'soyun'; // 두 얼굴: 빽도를 앞으로도 쓸 수 있음
+    return st.pieces.some((p) => p.s === s && p.pos !== 'D' && p.pos !== 'X' && (r > 0 || p.pos !== 'H' || two));
   }
 
   function log(st, msg) { st.log.push(msg); if (st.log.length > 10) st.log.splice(0, st.log.length - 10); }
 
   function nextTurn(st) {
     const s = st.order[st.ti];
-    st.mp[s] = (st.mp[s] + 1) % st.sides[s].members.length;
-    st.ti = (st.ti + 1) % st.order.length;
+    st.mp[s] = (memberAt(st, s).idx + 1) % st.sides[s].members.length;
+    for (let k = 1; k <= st.order.length; k++) {
+      const t = (st.ti + k) % st.order.length;
+      if (!st.sides[st.order[t]].out) { st.ti = t; break; }
+    }
     st.tl = 1; st.pend = []; st.phase = 'throw';
+  }
+
+  // 누가 나가면 그 사람만 빼고 계속. 편에 남은 사람이 없으면 그 편 말은 판에서 치운다
+  function leave(st0, pid) {
+    if (st0.win != null) return st0;
+    const pi = st0.players.findIndex((p) => p.id === pid);
+    if (pi < 0 || st0.players[pi].out) return st0;
+    const st = clone(st0);
+    const wasCurrent = current(st).pi === pi;
+    const s = st.players[pi].side;
+    st.players[pi].out = true;
+    if (st.sides[s].members.every((m) => st.players[m].out)) {
+      st.sides[s].out = true;
+      st.pieces.forEach((p) => { if (p.s === s && p.pos !== 'D') { p.pos = 'X'; p.tr = []; } });
+    }
+    st.seq++;
+    log(st, st.players[pi].name + ' 나감 — 빼고 계속해요');
+    const alive = st.order.filter((x) => !st.sides[x].out);
+    if (alive.length <= 1) {
+      st.win = alive.length ? alive[0] : s; st.phase = 'over';
+      log(st, st.sides[st.win].name + ' 승리! (남은 편)');
+      return st;
+    }
+    if (wasCurrent) nextTurn(st);
+    return st;
   }
 
   // 이동 단계에서 쓸 수 있는 결과가 없으면 차례를 넘긴다
@@ -128,6 +189,12 @@
       ps.forEach((p, i) => sides.push({ name: p.name, color: SOLO_COLORS[i], members: [i], ch: p.ch ? String(p.ch).slice(0, 24) : null }));
     }
     const players = ps.map((p) => ({ id: String(p.id), name: String(p.name).slice(0, 12), side: -1, ch: p.ch ? String(p.ch).slice(0, 24) : null }));
+    // 능력 모드: 능력 있는 캐릭터를 안 고른 사람은 무작위로 받는다
+    if (cfg.ability) {
+      const ids = Object.keys(ABIL);
+      players.forEach((p) => { if (!ABIL[p.ch]) p.ch = ids[Math.floor(rand() * ids.length)]; });
+      if (cfg.mode !== 'team') sides.forEach((x, si) => { x.ch = players[si].ch; });
+    }
     sides.forEach((x, si) => x.members.forEach((m) => { players[m].side = si; }));
     const pieces = [];
     sides.forEach((x, si) => { for (let k = 0; k < nPieces; k++) pieces.push({ s: si, pos: 'H', tr: [] }); });
@@ -135,8 +202,12 @@
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     const st = {
       id: Date.now().toString(36) + Math.floor(rand() * 1e6).toString(36),
-      settings: { mode: cfg.mode === 'team' ? 'team' : 'solo', pieces: nPieces, backdo: cfg.backdo !== false, exactGoal: !!cfg.exactGoal, nak: cfg.nak !== false },
+      settings: { mode: cfg.mode === 'team' ? 'team' : 'solo', pieces: nPieces, backdo: cfg.backdo !== false, exactGoal: !!cfg.exactGoal, nak: cfg.nak !== false, ability: !!cfg.ability },
       players, sides, pieces, order, ti: 0, mp: sides.map(() => 0),
+      // 질긴 감자 남은 횟수 (편마다, 그 편에 이경민 캐릭터가 몇 명인지)
+      saves: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'gyeongmin').length : 0)),
+      // 데굴데굴 남은 횟수
+      rolls: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'hanna').length * TUNE.hannaUses : 0)),
       tl: 1, pend: [], phase: 'throw', last: null, lm: null, log: [], win: null, seq: 0,
     };
     log(st, '순서: ' + order.map((i) => sides[i].name).join(' → '));
@@ -148,16 +219,24 @@
     rand = rand || Math.random;
     if (st0.phase !== 'throw' || st0.win != null) return st0;
     const st = clone(st0);
-    const sticks = [0, 1, 2, 3].map(() => rand() < 0.5); // true = 배(평평한 면)가 위
+    let sticks = [0, 1, 2, 3].map(() => rand() < P_FLAT); // true = 배(평평한 면)가 위
     const cur = current(st);
     const power = typeof pw === 'number' ? Math.max(0, Math.min(1, pw)) : null;
+    const risky = st.settings.nak !== false; // 낙을 끄면 세기는 모양만 바뀐다
+    const ab = abilOf(st, cur.pi);
+    const nakP = nakChance(power) * (ab === 'taewon' ? TUNE.taewonNak : 1);
+    const bigP = Math.min(0.6, bigBonus(power) * (ab === 'seoyoung' ? TUNE.seoyoungBonus : 1));
     st.seq++;
-    if (st.settings.nak !== false && rand() < nakChance(power)) {
+    if (risky && rand() < nakP) {
       st.tl -= 1;
       st.last = { st: sticks, v: 0, nak: true, pw: power, by: cur.pi, seq: st.seq };
       log(st, cur.player.name + ': 낙! 윷이 멍석 밖으로 나갔어요');
       if (st.tl <= 0) { st.tl = 0; st.phase = 'move'; settle(st); }
       return st;
+    }
+    if (risky && rand() < bigP) {
+      const yut = rand() < 0.6;
+      sticks = [yut, yut, yut, yut]; // 윷 = 넷 다 배, 모 = 넷 다 등
     }
     const n = sticks.filter(Boolean).length;
     let v = n === 0 ? 5 : n;
@@ -170,30 +249,54 @@
     return st;
   }
 
+  // 선택지: {src, dest, path, n, alt} — alt: 능력으로 바꾼 이동
+  //   두 얼굴(김소윤): alt 1 = 빽도를 앞으로 1칸으로 / 데굴데굴(박한나): alt k = 새 말이 k칸 더
   function legal(st, ri) {
     const r = st.pend[ri];
     if (r == null || st.phase !== 'move') return [];
-    const { s } = current(st);
+    const { s, pi } = current(st);
+    const ab = abilOf(st, pi);
+    const two = r < 0 && ab === 'soyun';
     const out = [], seen = new Set();
     st.pieces.forEach((p) => {
-      if (p.s !== s || p.pos === 'D') return;
+      if (p.s !== s || p.pos === 'D' || p.pos === 'X') return;
       if (seen.has(p.pos)) return;
-      if (p.pos === 'H' && r < 0) return;
+      if (p.pos === 'H' && r < 0 && !two) return;
       seen.add(p.pos);
-      const w = walk(p.pos, p.tr, r, st.settings);
-      if (!w) return;
       const n = p.pos === 'H' ? 1 : st.pieces.filter((q) => q.s === s && q.pos === p.pos).length;
-      out.push({ src: p.pos, dest: w.dest, path: w.path, n });
+      const w = walk(p.pos, p.tr, r, st.settings, ab);
+      if (w) out.push({ src: p.pos, dest: w.dest, path: w.path, n, alt: 0 });
+      if (two) { const f = walk(p.pos, p.tr, 1, st.settings, ab); if (f) out.push({ src: p.pos, dest: f.dest, path: f.path, n, alt: 1 }); }
+      if (p.pos === 'H' && r > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) {
+        for (let k = 1; k <= TUNE.hannaPlus; k++) { const f = walk('H', [], r + k, st.settings, ab); if (f) out.push({ src: 'H', dest: f.dest, path: f.path, n, alt: k }); }
+      }
     });
     return out;
   }
 
-  function move(st0, ri, src) {
+  // 질긴 감자: 잡힌 말이 대기 대신 지나온 길로 1칸 뒤(다른 편이 없는 칸까지)로 물러난다
+  function potatoBack(st, victims, from, movers) {
+    let t = st.pieces[victims[0]].tr.slice(), node = from;
+    for (let k = 1; k <= 40; k++) {
+      const cand = t.length ? t.pop() : (node === 'O0' ? 'H' : backDefault(node));
+      if (!cand || cand === 'H') return null;
+      node = cand;
+      const vs = st.pieces[victims[0]].s;
+      if (k >= TUNE.potatoSteps && !st.pieces.some((p, i) => p.pos === cand && p.s !== vs && !movers.includes(i))) return { node: cand, trail: t };
+    }
+    return null;
+  }
+
+  function move(st0, ri, src, alt) {
     if (st0.phase !== 'move' || st0.win != null) return st0;
     const st = clone(st0);
-    const r = st.pend[ri];
-    if (r == null) return st0;
-    const { s, player } = current(st);
+    const r0 = st.pend[ri];
+    if (r0 == null) return st0;
+    const { s, pi, player } = current(st);
+    const ab = abilOf(st, pi);
+    let r = r0;
+    if (alt && r0 < 0 && ab === 'soyun') r = 1;
+    else if (alt > 0 && src === 'H' && r0 > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) { r = r0 + Math.min(alt, TUNE.hannaPlus); st.rolls[s] -= 1; }
     let movers;
     if (src === 'H') {
       const i = st.pieces.findIndex((p) => p.s === s && p.pos === 'H');
@@ -203,17 +306,30 @@
       st.pieces.forEach((p, i) => { if (p.s === s && p.pos === src) movers.push(i); });
     }
     if (!movers.length) return st0;
-    const w = walk(src, st.pieces[movers[0]].tr, r, st.settings);
+    const w = walk(src, st.pieces[movers[0]].tr, r, st.settings, ab);
     if (!w) return st0;
     st.pend.splice(ri, 1);
     let cap = 0;
     const capNames = new Set();
     let joined = 0;
+    const notes = [];
+    if (r0 < 0 && r > 0) notes.push('두 얼굴! 빽도를 앞으로 썼어요');
+    if (r0 > 0 && r > r0) notes.push(`데굴데굴! ${r - r0}칸 더 굴렀어요`);
+    if (w.dest === 'END' && ab === 'jinyoung' && w.path[w.path.length - 2] === 'O0' && !st.settings.exactGoal) notes.push('긴 코! 참먹이에서 바로 났어요');
     if (w.dest === 'END') {
       movers.forEach((i) => { st.pieces[i].pos = 'D'; st.pieces[i].tr = []; });
     } else {
-      st.pieces.forEach((p) => {
-        if (p.pos === w.dest && p.s !== s) { p.pos = 'H'; p.tr = []; cap++; capNames.add(st.sides[p.s].name); }
+      const bySide = {};
+      st.pieces.forEach((p, i) => { if (p.pos === w.dest && p.s !== s) (bySide[p.s] = bySide[p.s] || []).push(i); });
+      Object.keys(bySide).forEach((vs) => {
+        const vic = bySide[vs];
+        cap += vic.length; capNames.add(st.sides[vs].name);
+        const back = st.saves && st.saves[vs] > 0 ? potatoBack(st, vic, w.dest, movers) : null;
+        if (back) {
+          st.saves[vs] -= 1;
+          vic.forEach((i) => { st.pieces[i].pos = back.node; st.pieces[i].tr = back.trail.slice(); });
+          notes.push(`질긴 감자! ${st.sides[vs].name} 말이 대기 대신 1칸 뒤로만 밀렸어요`);
+        } else vic.forEach((i) => { st.pieces[i].pos = 'H'; st.pieces[i].tr = []; });
       });
       joined = st.pieces.filter((p) => p.s === s && p.pos === w.dest).length;
       movers.forEach((i) => { st.pieces[i].pos = w.dest; st.pieces[i].tr = w.trail.slice(); });
@@ -222,6 +338,7 @@
     st.seq++;
     st.lm = { path: [src].concat(w.path), s, cap: cap > 0, seq: st.seq };
     const cnt = movers.length > 1 ? '말 ' + movers.length + '개' : '말';
+    notes.forEach((m) => log(st, m)); // 능력 알림을 먼저 (기록은 최신이 위라서 결과 줄 바로 밑에 보임)
     if (w.dest === 'END') log(st, player.name + ': ' + cnt + ' 났어요!');
     else if (cap) log(st, player.name + ': ' + [...capNames].join('·') + ' 말 ' + cap + '개 잡았다! 한 번 더');
     else if (joined) log(st, player.name + ': ' + NAME[r] + '로 업었어요');
@@ -242,7 +359,7 @@
     return st;
   }
 
-  const api = { XY, BIG, NAME, nakChance, SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame, throwSticks, legal, move, skip, current, usable };
+  const api = { XY, BIG, NAME, ABIL, TUNE, nakChance, bigBonus, P_FLAT, leave, SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame, throwSticks, legal, move, skip, current, usable };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.YutEngine = api;
 })(typeof self !== 'undefined' ? self : this);

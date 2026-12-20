@@ -49,6 +49,13 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
 #codeIn{text-transform:uppercase;letter-spacing:.3em;font:22px "Black Han Sans";text-align:center}
 .on-note{border-left:3px solid var(--yel);padding:4px 0 4px 10px}
+.rooms{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;max-height:300px;overflow:auto}
+.rooms li{display:flex;align-items:center;gap:10px;background:#1a2342;border-radius:12px;padding:8px 10px}
+.rooms .rc{font:18px "Black Han Sans";letter-spacing:.1em;color:var(--yel);flex:none}
+.rooms .ri{flex:1;display:grid;line-height:1.3}.rooms .ri b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rooms small{color:var(--mut);font-size:13px}
+.rooms button{flex:none;padding:0 14px}
+.rooms .empty{color:var(--mut);font-size:14px;background:none;padding:4px 0}
 </style>
 <main id="start" class="wrap">
   <div class="grid">
@@ -60,6 +67,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
       <div class="sep">친구가 만든 방에 들어가기</div>
       <div class="row"><input id="codeIn" maxlength="4" placeholder="코드" autocomplete="off" aria-label="방 코드 4글자"><button id="joinBtn">들어가기</button></div>
       <button id="resumeBtn" hidden></button>
+      <div id="roomsBox" hidden><div class="sep">지금 열린 방</div><ul class="rooms" id="rooms"></ul></div>
       <p class="note on-note" id="onNote">온라인 연결을 확인하는 중이에요…</p>
       <div class="sep">모여 있다면</div>
       <button id="localBtn">폰 하나로 돌려 하기</button>
@@ -93,6 +101,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .pick .none{width:58px;height:58px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:13px}
 .pick small{font-size:12px;color:var(--mut)}
 .fbtn{min-height:44px;padding:0;background:none;border-radius:50%}
+.abil{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:14px;color:var(--mut)}.abil b{color:var(--ink);font-weight:400}
 </style>
 <main id="local" class="wrap" hidden>
   <div class="two">
@@ -115,12 +124,12 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
   <div class="two">
     <div class="card">
       <p class="note">친구에게 이 코드를 알려 주세요</p>
-      <div class="row" style="align-items:center"><div class="bigcode" id="lobCode">····</div><button id="copyBtn" style="flex:0 0 auto">코드 복사</button></div>
+      <div class="row" style="align-items:center"><div class="bigcode" id="lobCode">····</div><button id="copyBtn" style="flex:0 0 auto">코드 복사</button><button class="pri" id="shareBtn" style="flex:0 0 auto" hidden>링크 보내기</button></div>
       <p class="note">친구도 이 윷놀이 페이지를 열고 '들어가기'에 코드를 넣으면 돼요.</p>
       <h2 id="lobCount">참가자</h2>
       <ul class="plist" id="lobList"></ul>
       <p class="note" id="lobOver" hidden></p>
-      <div id="lobPickBox"><h2 style="font-size:22px;margin-bottom:8px">내 캐릭터 고르기</h2><div class="pick" id="lobPick"></div></div>
+      <div id="lobPickBox"><h2 style="font-size:22px;margin-bottom:8px">내 캐릭터 고르기</h2><div class="pick" id="lobPick"></div><ul class="abil" id="lobAbil" hidden></ul></div>
     </div>
     <div class="card">
       <h2>설정</h2>
@@ -166,7 +175,8 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .sticks.shake .stk{animation:shake .11s infinite alternate}
 @keyframes shake{from{transform:rotate(-5deg)}to{transform:rotate(5deg) translateY(-4px)}}
 .res{font-size:46px;color:var(--yel);flex:1;text-align:center}.res.bad{color:var(--red)}
-.gauge{position:relative;height:18px;border-radius:9px;background:linear-gradient(90deg,#2fa36b 0 80%,#f0a020 80% 92%,#e5484d 92%);box-shadow:inset 0 0 0 2px #0005}
+.gauge{position:relative;height:18px;border-radius:9px;background:linear-gradient(90deg,#2fa36b 0%,#2fa36b 55%,#c9c234 68%,#f0a020 82%,#e5484d 94%,#b3122b 100%);box-shadow:inset 0 0 0 2px #0005}
+.gauge.calm{background:#2fa36b}
 .gauge i{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;left:0;background:#fff;border-radius:4px;box-shadow:0 0 0 2px #000b}
 .glab{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);margin-bottom:6px}
 #throwBtn{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -185,7 +195,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .mbtn{display:none}
 .sides{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .sides li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--pan);border-radius:12px;padding:10px 12px}
-.sides li.now{outline:2px solid var(--c)}
+.sides li.now{outline:2px solid var(--c)}.sides li.out{opacity:.45}
 .sides small{color:var(--mut);font-size:13px;grid-column:2}
 .sides .mem b{color:var(--ink)}
 .pips{display:flex;gap:4px;grid-column:2;flex-wrap:wrap}
@@ -244,9 +254,10 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
       <div class="turnrow"><div class="turn" id="turn"><div class="disp">준비 중</div><p></p></div><button class="mbtn" id="menuBtn2">메뉴</button></div>
       <div class="throw"><div class="sticks" id="sticks"></div><div class="res disp" id="res"></div><div class="pend" id="pend"></div></div>
       <div class="acts" id="acts">
-        <div id="gaugeBox" hidden><div class="glab"><span>꾹 누르고 있다가 놓으세요</span><span id="gNote">빨간 칸은 낙 조심</span></div><div class="gauge"><i id="gMark"></i></div></div>
+        <div id="gaugeBox" hidden><div class="glab"><span>꾹 눌렀다 놓기</span><span id="gNote">오른쪽일수록 윷·모↑ 낙↑</span></div><div class="gauge" id="gauge"><i id="gMark"></i></div></div>
         <button class="pri big" id="throwBtn">꾹 눌러서 윷 던지기</button>
         <button class="big" id="homeBtn" hidden></button>
+        <button class="big" id="altBtn" hidden></button>
         <button class="pri big" id="goBtn" hidden>이동</button>
       </div>
       <div class="win" id="win" hidden><div class="winf" id="winF"></div><div class="disp" id="winT"></div><div class="row"><button id="againBtn">한 판 더</button><button id="toLobbyBtn">대기실로</button></div></div>
@@ -279,7 +290,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const DEF = { mode: 'solo', teams: 2, pieces: 3, backdo: true, exactGoal: false, nak: true };
+const DEF = { mode: 'solo', teams: 2, pieces: 3, backdo: true, exactGoal: false, nak: true, ability: 0 };
 const X = E.XY;
 // 캐릭터: 사진이 오는 대로 여기에 추가
 const CHARS = [
@@ -326,12 +337,17 @@ $('dlg').addEventListener('click', (e) => { if (e.target.id === 'dlg') $('dlg').
 function rules() {
   dialog(`<h2>윷놀이 규칙</h2><ul>
   <li>윷가락 4개 중 배(평평한 면)가 1개면 <b>도</b>(1칸), 2개 <b>개</b>, 3개 <b>걸</b>, 4개 <b>윷</b>(4칸), 하나도 없으면 <b>모</b>(5칸).</li>
+  <li>윷가락은 실제 윷 실험값처럼 가락마다 배가 나올 확률 약 58%로 떨어져요. 도 17% · 개 36% · 걸 33% · 윷 11% · 모 3% 정도예요.</li>
+  <li>버튼을 꾹 눌렀다 놓아서 던져요. 게이지 오른쪽일수록 윷·모가 잘 나오지만, 윷이 판 밖으로 나가는 <b>낙</b>(그 한 번 무효)도 잘 나요.</li>
+  <li>게임 중에 누가 나가거나 연결이 오래 끊기면 그 사람 말은 빠지고 나머지끼리 계속해요.</li>
   <li>빨간 점 있는 윷 하나만 배가 나오면 <b>빽도</b>: 1칸 뒤로. 판 위에 말이 없으면 그냥 넘어가요.</li>
   <li>윷·모가 나오거나 상대 말을 잡으면 한 번 더 던져요. 결과를 모아 두었다가 원하는 순서로 써요.</li>
   <li>내 말끼리 만나면 업혀서 같이 움직이고, 상대 말이 있는 칸에 서면 잡아서 대기로 돌려보내요.</li>
   <li>모·뒷모(위쪽 모서리)나 방(가운데)에 딱 멈추면 다음 이동은 지름길로 가요.</li>
   <li>참먹이(오른쪽 아래)를 지나가야 말이 나요. 말을 전부 먼저 내보내면 이겨요.</li>
-  <li>팀전(편윷)은 한 팀이 말을 같이 쓰고, 팀원이 차례마다 번갈아 던져요.</li></ul>`, []);
+  <li>팀전(편윷)은 한 팀이 말을 같이 쓰고, 팀원이 차례마다 번갈아 던져요.</li></ul>
+  <h2 style="font-size:20px;margin-top:6px">캐릭터 능력 모드</h2><ul>${CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b>: ${esc(E.ABIL[c.id].desc)}</li>` : '').join('')}
+  <li>능력은 버튼 없이 저절로 적용돼요. 두 얼굴과 데굴데굴만 말을 옮길 때 '능력 쓰기' 버튼으로 쓸지 말지 골라요.</li></ul>`, []);
 }
 $('rulesBtn1').addEventListener('click', rules);
 const seg = (id) => String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 120) || 'x';
@@ -374,8 +390,10 @@ $('board').innerHTML = boardBase('wvGame') + '<g id="trace"></g><g id="dyn"></g>
 // ---------- 설정 패널 ----------
 function settingsHTML(s, off) {
   const d = off ? 'disabled' : '';
-  const b = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}" ${d}>${t}</button>`;
+  const b = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${k === 'ability' ? String(+!!s[k]) === String(v) : String(s[k]) === String(v)}" ${d}>${t}</button>`;
   return `<div class="set">
+    <div class="seg"><span>모드</span>${b('ability', 0, '일반')}${b('ability', 1, '캐릭터 능력')}</div>
+    ${+s.ability ? `<p class="note">캐릭터마다 작은 능력이 자동으로 붙어요. 캐릭터를 안 고른 사람은 무작위로 받아요.</p>` : ''}
     <div class="seg"><span>방식</span>${b('mode', 'solo', '개인전')}${b('mode', 'team', '팀전 (편윷)')}</div>
     ${s.mode === 'team' ? `<div class="seg"><span>팀 수</span>${b('teams', 2, '2팀')}${b('teams', 3, '3팀')}</div>` : ''}
     <div class="seg"><span>말 개수</span>${b('pieces', 2, '2개')}${b('pieces', 3, '3개')}${b('pieces', 4, '4개')}</div>
@@ -419,6 +437,45 @@ function renderStart() {
   const last = LS.get('yut.last');
   $('resumeBtn').hidden = !(can && last);
   if (last) $('resumeBtn').textContent = `아까 있던 방 ${last} 다시 들어가기`;
+  if (can) ensureRooms();
+  renderRooms();
+}
+// 지금 열린 방 목록
+let roomsUnsub = null, roomsData = null;
+function ensureRooms() {
+  if (roomsUnsub || !A.on.db) return;
+  roomsUnsub = A.on.db.collection('games').onSnapshot((s) => {
+    roomsData = s.docs.map((d) => d.data()).filter((d) => d && typeof d.code === 'string');
+    if (A.screen === 'start') renderRooms();
+  }, () => {});
+}
+function stopRooms() { if (roomsUnsub) { try { roomsUnsub(); } catch (e) {} roomsUnsub = null; } }
+function renderRooms() {
+  $('roomsBox').hidden = !(A.on.ready && A.on.db);
+  if (!roomsData) { $('rooms').innerHTML = '<li class="empty">방 목록을 불러오는 중…</li>'; return; }
+  const now = Date.now();
+  const list = roomsData.filter((d) => now - (d.updated || 0) < 3 * 3600e3 && !(d.status === 'playing' && d.game && d.game.win != null && now - (d.updated || 0) > 600e3))
+    .sort((a, b) => ((a.status === 'lobby' ? 0 : 1) - (b.status === 'lobby' ? 0 : 1)) || ((b.updated || 0) - (a.updated || 0))).slice(0, 20);
+  $('rooms').innerHTML = list.length ? list.map((d) => {
+    const playing = d.status === 'playing' && d.game;
+    const mine = playing && d.game.players.some((p) => p.id === A.me && !p.out);
+    const n = playing ? d.game.players.filter((p) => !p.out).length : (d.n || 1);
+    const st = playing ? (d.game.win != null ? '게임 끝' : '게임 중') : '대기 중';
+    const btn = playing ? (mine ? '이어서 하기' : '구경') : '들어가기';
+    return `<li><span class="rc">${esc(d.code)}</span><span class="ri"><b>${esc(d.hostName || '누군가')}의 방</b><small>${n}/6명 · ${st}</small></span><button data-join="${esc(d.code)}" ${playing && !mine ? '' : 'class="pri"'}>${btn}</button></li>`;
+  }).join('') : '<li class="empty">아직 열린 방이 없어요. 방을 만들어 보세요!</li>';
+}
+$('rooms').addEventListener('click', (e) => { const b = e.target.closest('[data-join]'); if (b) joinRoom(b.dataset.join); });
+addEventListener('hashchange', () => {
+  const m = /^#?([A-Za-z]{4})$/.exec(location.hash || '');
+  if (m && A.screen === 'start') { A.autoJoin = m[1].toUpperCase(); tryAutoJoin(); }
+});
+// 공유받은 링크(#방코드)로 열었으면 바로 그 방으로
+function tryAutoJoin() {
+  const code = A.autoJoin; if (!code || !A.on.db || A.screen !== 'start') return;
+  A.autoJoin = null;
+  if (myName()) joinRoom(code);
+  else { $('codeIn').value = code; toast('이름을 쓰고 들어가기를 누르면 바로 그 방으로 들어가요'); $('nameIn').focus(); }
 }
 
 // ---------- 폰 하나 모드 ----------
@@ -438,9 +495,11 @@ $('locNames').addEventListener('input', (e) => { const i = e.target.dataset.i; i
 function localPick(i) {
   const L = A.local; L.ch = L.ch || [];
   const set = (id) => { L.ch[i] = id; buildLocalNames(); };
-  const btns = CHARS.filter((c) => !L.ch.some((x, k) => x === c.id && k !== i)).map((c) => ({ t: c.name, fn: () => set(c.id) }));
+  const ab = +L.settings.ability;
+  const btns = CHARS.map((c) => ({ t: ab && E.ABIL[c.id] ? `${c.name} · ${E.ABIL[c.id].name}` : c.name, fn: () => set(c.id) }));
   btns.push({ t: '캐릭터 없이', fn: () => set(null) });
-  dialog(`<h2>${i + 1}번 캐릭터</h2><p class="note">다른 사람이 고른 캐릭터는 빠져 있어요.</p>`, btns);
+  const list = ab ? `<ul class="abil">${CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b> — ${esc(E.ABIL[c.id].desc)}</li>` : '').join('')}</ul>` : '';
+  dialog(`<h2>${i + 1}번 캐릭터</h2><p class="note">같은 캐릭터를 여러 명이 골라도 돼요. 말 테두리 색으로 구분해요.</p>${list}`, btns);
 }
 $('locNames').addEventListener('click', (e) => {
   const pc = e.target.closest('[data-pickch]'); if (pc) { localPick(+pc.dataset.pickch); return; }
@@ -478,7 +537,7 @@ function initOnline(data) {
     if (!net || !net.ready) { A.on.ready = true; render(); return; }
     net.ready.then(async ({ db, user }) => {
       A.on.db = db; A.on.user = user; A.me = seg(await user.id()); A.on.canWrite = true;
-      A.on.ready = true; render();
+      A.on.ready = true; render(); tryAutoJoin();
     }).catch(() => { A.on.ready = true; A.on.libFail = true; render(); });
     return;
   }
@@ -497,7 +556,7 @@ function initOnline(data) {
     clearTimeout(slow);
     A.on.ready = true;
     render();
-    if (db && data && data.code) joinRoom(data.code, true);
+    if (db && data && data.code) joinRoom(data.code, true); else tryAutoJoin();
   })();
   Promise.resolve(c.use('room')).then((r) => { A.on.room = r || null; if (r && A.code) joinNamed(A.code); }).catch(() => {});
 }
@@ -529,11 +588,26 @@ async function createRoom() {
     }
     if (!code) throw { code: 'unavailable' };
     const now = Date.now();
-    await gref(code).set({ code, host: A.me, status: 'lobby', settings: { ...DEF }, teamOf: {}, game: null, v: 1, created: now, updated: now });
-    await pcol(code).doc(A.me).set({ id: A.me, name, joined: now });
+    await gref(code).set({ code, host: A.me, hostName: name, n: 1, status: 'lobby', settings: { ...DEF }, teamOf: {}, game: null, v: 1, created: now, updated: now });
+    await pcol(code).doc(A.me).set({ id: A.me, name, joined: now, seen: now });
     enter(code);
+    cleanupOld();
   } catch (e) { writeErr(e); }
   busy = false;
+}
+// 오래된 방(12시간 넘게 아무 일 없던 방)은 지운다 — 방 목록이 쌓이지 않게
+async function cleanupOld() {
+  try {
+    const s = await A.on.db.collection('games').get();
+    const old = s.docs.map((d) => d.data()).filter((d) => d && d.code && Date.now() - (d.updated || 0) > 12 * 3600e3);
+    for (const d of old.slice(0, 10)) {
+      try {
+        const ps = await pcol(d.code).get();
+        for (const p of ps.docs) { try { await pcol(d.code).doc(p.id).delete(); } catch (e) {} }
+        await gref(d.code).delete();
+      } catch (e) {}
+    }
+  } catch (e) {}
 }
 async function joinRoom(raw, quiet) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -550,8 +624,8 @@ async function joinRoom(raw, quiet) {
     if (A.on.canWrite !== false && (d.status === 'lobby' || inGame)) {
       const ref = pcol(code).doc(A.me);
       const ps = await ref.get();
-      if (!ps.exists || (ps.data().joined || 0) < (d.created || 0) - 2000) await ref.set({ id: A.me, name, joined: Date.now() });
-      else if (!quiet && ps.data().name !== name) await ref.update({ name });
+      if (!ps.exists || (ps.data().joined || 0) < (d.created || 0) - 2000) await ref.set({ id: A.me, name, joined: Date.now(), seen: Date.now() });
+      else await ref.update(!quiet && ps.data().name !== name ? { name, seen: Date.now() } : { seen: Date.now() });
     } else if (d.status === 'playing' && !inGame && !quiet) toast('이미 시작한 방이라 구경으로 들어가요');
     enter(code);
   } catch (e) { writeErr(e); }
@@ -575,8 +649,22 @@ function enter(code) {
     const d = s.data();
     if ((d.v || 0) >= A.v || (!s.metadata.fromCache && !s.metadata.hasPendingWrites && !A.saving && !A.queued)) accept(d);
   }, () => { clearTimeout(t); toast('방 연결이 끊겼어요. 다시 들어가 주세요.'); }));
-  A.unsub.push(pcol(code).onSnapshot((s) => { A.plist = s.docs.map((x) => x.data()); render(); }, () => {}));
+  A.unsub.push(pcol(code).onSnapshot((s) => { A.plist = s.docs.map((x) => x.data()); syncMeta(); render(); }, () => {}));
   joinNamed(code);
+  setHash(code);
+}
+// 사이트 주소창에 방 코드를 붙여 둔다 → 새로고침해도, 주소를 보내도 같은 방
+function setHash(code) {
+  if (A.on.kind !== 'supabase') return;
+  try { history.replaceState(null, '', location.pathname + location.search + (code ? '#' + code : '')); } catch (e) {}
+}
+const shareUrl = (code) => location.origin + location.pathname + '#' + code;
+// 방 목록에 보일 방장 이름·인원은 방장이 맞춰 둔다
+function syncMeta() {
+  if (!isHost() || !A.room || A.room.status !== 'lobby') return;
+  const ps = lobbyPlayers(), n = Math.min(ps.length, 6);
+  const hn = ((ps.find((p) => p.id === A.room.host) || {}).name) || A.room.hostName || '';
+  if (A.room.n !== n || A.room.hostName !== hn) commit((d) => { d.n = n; d.hostName = hn; });
 }
 async function joinNamed(code) {
   const room = A.on.room; if (!room || A.on.nr) return;
@@ -593,41 +681,62 @@ async function refetch() {
   try { const s = await gref(A.code).get(); if (s.exists && (s.data().v || 0) > A.v) accept(s.data()); } catch (e) {}
 }
 function commit(mut) {
-  if (!A.room) return;
+  if (!A.room || !A.code) return;
   const d = JSON.parse(JSON.stringify(A.room));
   mut(d); d.v = (A.room.v || 0) + 1; d.updated = Date.now();
-  A.room = d; A.v = d.v; A.queued = d; render(); flush();
+  A.room = d; A.v = d.v; A.queued = { code: A.code, d }; render(); flush();
 }
 async function flush() {
   if (A.saving || !A.queued) return;
   A.saving = true;
-  const d = A.queued; A.queued = null;
+  const { code, d } = A.queued; A.queued = null;
   try {
-    await gref(A.code).set(d);
-    if (A.on.nr) A.on.nr.emit('sync', { v: d.v }).catch(() => {});
+    await gref(code).set(d);
+    if (A.on.nr && A.code === code) A.on.nr.emit('sync', { v: d.v }).catch(() => {});
   } catch (e) {
     writeErr(e);
-    try { const s = await gref(A.code).get(); if (s.exists) { A.queued = null; accept(s.data()); } } catch (_) {}
+    try { const s = await gref(code).get(); if (s.exists && A.code === code) { A.queued = null; accept(s.data()); } } catch (_) {}
   }
   A.saving = false;
   if (A.queued) flush();
 }
+// 내 참가자 문서는 한 번에 하나씩만 고친다 (하트비트와 캐릭터 고르기가 겹치지 않게)
+let myQ = Promise.resolve();
+function myUpdate(patch) {
+  const code = A.code;
+  myQ = myQ.then(() => (code ? pcol(code).doc(A.me).update(patch) : null)).catch((e) => { if (patch.ch !== undefined) writeErr(e); });
+  return myQ;
+}
 async function goStart() {
   const code = A.code, room = A.room;
+  // 대기실의 방장이 나가면: 남은 사람에게 방장을 넘기고, 아무도 없으면 방을 지운다
+  if (code && room && room.status === 'lobby' && isHost()) {
+    const others = lobbyPlayers().filter((p) => p.id !== A.me);
+    if (others.length) commit((d) => { d.host = others[0].id; d.hostName = others[0].name; });
+    else { try { await gref(code).delete(); } catch (e) {} }
+  }
+  // 게임 중에 나가면: 이 판에서 나를 빼고 나머지는 계속
+  const g = room && room.game;
+  if (code && room && room.status === 'playing' && g && g.win == null && g.players.some((p) => p.id === A.me && !p.out)) {
+    commit((d) => { d.game = E.leave(d.game, A.me); });
+  }
   leaveSubs();
-  A.screen = 'start'; A.code = null; A.room = null; render();
+  A.screen = 'start'; A.code = null; A.room = null; setHash(''); render();
   if (code && room && room.status === 'lobby' && A.on.db) { try { await pcol(code).doc(A.me).delete(); } catch (e) {} }
 }
 
 // ---------- 대기실 ----------
+const STALE = 90000; // 90초 동안 소식이 없으면 나간 사람으로 본다
+const lastSeen = (p) => (p && (p.seen || p.joined)) || 0;
 function lobbyPlayers() {
-  const c = (A.room && A.room.created) || 0;
-  return A.plist.filter((p) => p && typeof p.id === 'string' && (p.joined || 0) >= c - 2000).sort((a, b) => (a.joined || 0) - (b.joined || 0));
+  const c = (A.room && A.room.created) || 0, now = Date.now();
+  return A.plist.filter((p) => p && typeof p.id === 'string' && (p.joined || 0) >= c - 2000 && (p.id === A.me || now - lastSeen(p) < STALE))
+    .sort((a, b) => (a.joined || 0) - (b.joined || 0));
 }
-// 같은 캐릭터를 두 명이 골랐으면 먼저 들어온 사람이 가진다
+// 같은 캐릭터를 여러 명이 골라도 된다
 function lobbyChars(ps) {
   const taken = {}, of = {};
-  ps.slice(0, 6).forEach((p) => { if (p.ch && CHM[p.ch] && !taken[p.ch]) { taken[p.ch] = p; of[p.id] = p.ch; } });
+  ps.slice(0, 6).forEach((p) => { if (p.ch && CHM[p.ch]) { (taken[p.ch] = taken[p.ch] || []).push(p); of[p.id] = p.ch; } });
   return { taken, of };
 }
 function teamIdx(pid, i, s) { const t = A.room.teamOf && A.room.teamOf[pid]; return t >= 0 && t < s.teams ? t : i % s.teams; }
@@ -644,21 +753,27 @@ function renderLobby() {
     const tags = [p.id === r.host ? '방장' : '', p.id === A.me ? '나' : '', i >= 6 ? '구경' : ''].filter(Boolean).join(' · ');
     const online = A.on.nr ? `<span class="dot ${A.on.online.has(p.id) ? 'on' : ''}" title="접속 중"></span>` : '';
     const tm = s.mode === 'team' && i < 6 ? `<button class="tm" data-pid="${esc(p.id)}" style="--c:${c}" ${host ? '' : 'disabled'}>${E.TEAM_NAMES[t]}</button>` : '';
-    return `<li>${online}${faceHTML(lc.of[p.id], c, 36, p.name)}<b>${esc(p.name)}</b><small>${tags}</small>${tm}</li>`;
+    const abTag = +s.ability ? (E.ABIL[lc.of[p.id]] ? E.ABIL[lc.of[p.id]].name : '능력 무작위') : '';
+    return `<li>${online}${faceHTML(lc.of[p.id], c, 36, p.name)}<b>${esc(p.name)}</b><small>${[abTag, tags].filter(Boolean).join(' · ')}</small>${tm}</li>`;
   }).join('') || '<li>아직 아무도 없어요</li>';
   const meIn = ps.slice(0, 6).some((p) => p.id === A.me);
   $('lobPickBox').hidden = !meIn || !CHARS.length;
   if (meIn) {
     const mine = lc.of[A.me] || null;
     $('lobPick').innerHTML = CHARS.map((c) => {
-      const by = lc.taken[c.id], other = by && by.id !== A.me;
-      return `<button data-ch="${c.id}" aria-pressed="${mine === c.id}" ${other ? 'disabled' : ''}><img src="${c.src}" alt=""><span>${esc(c.name)}</span><small>${mine === c.id ? '내 캐릭터' : other ? esc(by.name) + ' 고름' : '고르기'}</small></button>`;
-    }).join('') + `<button data-ch="" aria-pressed="${!mine}"><span class="none">없음</span><span>캐릭터 없이</span><small>이름 첫 글자</small></button>`;
+      const others = (lc.taken[c.id] || []).filter((p) => p.id !== A.me).map((p) => p.name);
+      const lab = mine === c.id ? (others.length ? '나 + ' + others.join(', ') : '내 캐릭터') : others.length ? others.join(', ') + ' 고름' : '고르기';
+      const ab = +s.ability && E.ABIL[c.id] ? `<small style="color:var(--yel)">${esc(E.ABIL[c.id].name)}</small>` : '';
+      return `<button data-ch="${c.id}" aria-pressed="${mine === c.id}" title="${esc(E.ABIL[c.id] ? E.ABIL[c.id].desc : '')}"><img src="${c.src}" alt=""><span>${esc(c.name)}</span>${ab}<small>${esc(lab)}</small></button>`;
+    }).join('') + `<button data-ch="" aria-pressed="${!mine}"><span class="none">없음</span><span>캐릭터 없이</span><small>${+s.ability ? '무작위 능력' : '이름 첫 글자'}</small></button>`;
+    $('lobAbil').hidden = !+s.ability;
+    $('lobAbil').innerHTML = +s.ability ? CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b> — ${esc(E.ABIL[c.id].desc)}</li>` : '').join('') : '';
   }
   $('lobOver').hidden = ps.length <= 6;
   $('lobOver').textContent = '6명이 넘으면 먼저 들어온 6명만 참가하고 나머지는 구경해요.';
   $('lobWho').textContent = host ? (s.mode === 'team' ? '팀 이름을 누르면 팀을 바꿀 수 있어요.' : '설정은 방장만 바꿀 수 있어요.') : '설정은 방장이 정해요.';
   $('lobSet').innerHTML = settingsHTML(s, !host);
+  $('shareBtn').hidden = A.on.kind !== 'supabase';
   $('startBtn').hidden = !host; $('lobWait').hidden = host;
   let ok = ps.length >= 2;
   if (ok && s.mode === 'team') { const used = new Set(ps.slice(0, 6).map((p, i) => teamIdx(p.id, i, s))); ok = used.size >= 2; }
@@ -684,13 +799,24 @@ $('lobPick').addEventListener('click', async (e) => {
   const ch = b.dataset.ch || null;
   picking = true;
   A.plist = A.plist.map((p) => (p.id === A.me ? { ...p, ch } : p)); render();
-  try { await pcol(A.code).doc(A.me).update({ ch }); } catch (err) { writeErr(err); }
+  await myUpdate({ ch });
   picking = false;
 });
 $('copyBtn').addEventListener('click', () => {
   const p = navigator.clipboard && navigator.clipboard.writeText(A.code || '');
   if (p) p.then(() => toast('코드를 복사했어요'), () => toast('복사가 안 돼요. 코드를 직접 알려 주세요: ' + A.code));
   else toast('코드: ' + A.code);
+});
+// 링크 공유: 폰이면 카톡 등으로 바로 보내는 창, 아니면 링크 복사. 링크를 누르면 바로 이 방으로 들어온다
+$('shareBtn').addEventListener('click', () => {
+  const code = A.code; if (!code) return;
+  const url = shareUrl(code);
+  const copy = () => {
+    const p = navigator.clipboard && navigator.clipboard.writeText(url);
+    if (p) p.then(() => toast('링크를 복사했어요. 카톡에 붙여 넣어 보내세요'), () => toast('링크: ' + url)); else toast('링크: ' + url);
+  };
+  if (navigator.share) navigator.share({ title: '윷놀이 한마당', text: `윷놀이 같이 하자! 방 코드 ${code}`, url }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+  else copy();
 });
 $('leaveBtn').addEventListener('click', goStart);
 $('startBtn').addEventListener('click', () => {
@@ -720,10 +846,14 @@ function fixSel(g) {
     const i = g.pend.findIndex((_, k) => E.legal(g, k).length); sel.ri = Math.max(0, i); sel.src = null;
   }
   const opts = E.legal(g, sel.ri);
-  if (opts.length === 1) sel.src = opts[0].src;
-  else if (!opts.some((o) => o.src === sel.src)) sel.src = null;
+  const srcs = [...new Set(opts.map((o) => o.src))];
+  if (srcs.length === 1) sel.src = srcs[0];
+  else if (!srcs.includes(sel.src)) sel.src = null;
+  const n = opts.filter((o) => o.src === sel.src).length;
+  if (!(sel.oi < n)) sel.oi = 0;
   return opts;
 }
+
 function drawSticks(last, animate, backdo) {
   const el = $('sticks'), res = $('res');
   const faces = last && last.st ? last.st : [false, false, false, false];
@@ -760,9 +890,16 @@ function renderGame() {
   const cur = E.current(g), mine = canAct(), local = A.screen === 'localgame';
   const anim = Date.now() < A.animUntil;
   const opts = mine && !anim ? fixSel(g) : [];
-  const sel = A.sel, selOpt = opts.find((o) => o.src === sel.src);
+  const sel = A.sel, selOpts = opts.filter((o) => o.src === sel.src), selOpt = selOpts[sel.oi || 0] || selOpts[0];
+  const abil = (pi) => (g.settings.ability ? E.ABIL[g.players[pi].ch] : null);
   const me = !local && cur.player.id === A.me;
-  const inGame = local || g.players.some((p) => p.id === A.me);
+  const inGame = local || g.players.some((p) => p.id === A.me && !p.out);
+  // 지금 차례인 사람이 연결이 끊긴 것 같으면 남은 시간을 보여 준다
+  let gone = 0;
+  if (!local && g.win == null && cur.player.id !== A.me) {
+    const ms = Date.now() - lastSeen(A.plist.find((p) => p.id === cur.player.id));
+    if (ms > 40000) gone = Math.max(1, Math.ceil((STALE - ms) / 1000));
+  }
 
   // 차례 표시
   const tn = $('turn');
@@ -775,6 +912,8 @@ function renderGame() {
     if (g.settings.mode === 'team') head += ` · ${cur.side.name}`;
     if (g.phase === 'throw') sub = g.pend.length ? `모은 결과 ${g.pend.map((r) => E.NAME[r]).join(' · ')} — 한 번 더 던져요` : (mine || local ? '꾹 눌렀다가 놓아서 던지세요' : '윷을 던지는 중…');
     else sub = mine ? (sel.src ? `${E.NAME[g.pend[sel.ri]]} → ${selOpt && selOpt.dest === 'END' ? '나기' : (E.BIG[selOpt && selOpt.dest] || '여기')}` : '옮길 말을 누르세요 (반짝이는 테두리)') : '말을 옮기는 중…';
+    if (abil(cur.pi)) sub += ` · 능력: ${abil(cur.pi).name}`;
+    if (gone) sub = `${cur.player.name} 연결이 끊긴 것 같아요 · ${gone}초 뒤 빼고 계속해요`;
     if (!local && !inGame) sub += ' · 구경 중';
   }
   const tface = g.win != null
@@ -799,7 +938,8 @@ function renderGame() {
     $('gMark').style.left = '0%';
   }
   $('gaugeBox').hidden = over || g.phase !== 'throw' || !mine;
-  $('gNote').textContent = g.settings.nak !== false ? '빨간 칸은 낙 조심' : '세기는 던지는 모양만 달라져요';
+  $('gNote').textContent = g.settings.nak !== false ? '오른쪽일수록 윷·모↑ 낙↑' : '낙 꺼짐: 세기는 모양만 달라져요';
+  $('gauge').classList.toggle('calm', g.settings.nak === false);
   const hOpt = opts.find((o) => o.src === 'H');
   const homeN = g.pieces.filter((p) => p.s === cur.s && p.pos === 'H').length;
   $('homeBtn').hidden = over || !hOpt;
@@ -807,7 +947,13 @@ function renderGame() {
   $('homeBtn').style.outline = sel.src === 'H' ? '3px solid var(--yel)' : '';
   $('goBtn').hidden = over || g.phase !== 'move' || !mine;
   $('goBtn').disabled = !selOpt;
-  $('goBtn').textContent = selOpt ? (selOpt.dest === 'END' ? `${E.NAME[g.pend[sel.ri]]} — 말 내보내기` : `${E.NAME[g.pend[sel.ri]]} — 이동${selOpt.n > 1 ? ` (${selOpt.n}개 업고)` : ''}`) : '말을 먼저 고르세요';
+  const altTxt = selOpt && selOpt.alt ? (g.pend[sel.ri] < 0 ? ' (두 얼굴: 앞으로)' : ` (데굴데굴: +${selOpt.alt}칸)`) : '';
+  $('goBtn').textContent = selOpt ? (selOpt.dest === 'END' ? `${E.NAME[g.pend[sel.ri]]} — 말 내보내기${altTxt}` : `${E.NAME[g.pend[sel.ri]]} — 이동${selOpt.n > 1 ? ` (${selOpt.n}개 업고)` : ''}${altTxt}`) : '말을 먼저 고르세요';
+  $('altBtn').hidden = over || !mine || selOpts.length < 2;
+  if (selOpts.length > 1) {
+    const nx = selOpts[((sel.oi || 0) + 1) % selOpts.length];
+    $('altBtn').textContent = nx.alt ? (g.pend[sel.ri] < 0 ? '능력 쓰기: 빽도를 앞으로 1칸' : `능력 쓰기: ${nx.alt}칸 더 굴리기`) : '능력 안 쓰기';
+  }
   $('acts').hidden = over;
 
   // 승리
@@ -837,9 +983,14 @@ function renderGame() {
   }
   if (selOpt) {
     const col = cur.side.color;
+    selOpts.forEach((o, i) => {
+      if (o === selOpt || o.dest === selOpt.dest || !X[o.dest]) return;
+      const [x, y] = X[o.dest];
+      dyn += `<g class="gh" data-go="${i}" role="button" aria-label="능력으로 이동"><circle cx="${x}" cy="${y}" r="4.6" fill="none" stroke="${col}" stroke-width=".9" stroke-dasharray="1 1"/><text x="${x}" y="${y + 1.2}" text-anchor="middle" font-size="3" fill="#5a3b16" font-family="Black Han Sans">${o.alt ? '능력' : '보통'}</text></g>`;
+    });
     selOpt.path.forEach((k) => { if (X[k] && k !== selOpt.dest) dyn += `<circle cx="${X[k][0]}" cy="${X[k][1]}" r="1.1" fill="${col}" opacity=".9"/>`; });
-    if (selOpt.dest === 'END') dyn += `<g class="gh" data-go="1" role="button" aria-label="말 내보내기"><rect x="83" y="103" width="18" height="7" rx="3.5" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="92" y="107.9" text-anchor="middle" font-size="4" fill="#fff" font-family="Black Han Sans">나기</text></g>`;
-    else { const [x, y] = X[selOpt.dest]; dyn += `<g class="gh" data-go="1" role="button" aria-label="여기로 이동"><circle cx="${x}" cy="${y}" r="5" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="1" stroke-dasharray="1.6 1"/><text x="${x}" y="${y + 1.3}" text-anchor="middle" font-size="3.4" fill="#fff" font-family="Black Han Sans">여기</text></g>`; }
+    if (selOpt.dest === 'END') dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="말 내보내기"><rect x="83" y="103" width="18" height="7" rx="3.5" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="92" y="107.9" text-anchor="middle" font-size="4" fill="#fff" font-family="Black Han Sans">나기</text></g>`;
+    else { const [x, y] = X[selOpt.dest]; dyn += `<g class="gh" data-go="${selOpts.indexOf(selOpt)}" role="button" aria-label="여기로 이동"><circle cx="${x}" cy="${y}" r="5" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="1" stroke-dasharray="1.6 1"/><text x="${x}" y="${y + 1.3}" text-anchor="middle" font-size="3.4" fill="#fff" font-family="Black Han Sans">여기</text></g>`; }
   }
   $('dyn').innerHTML = dyn;
 
@@ -852,11 +1003,20 @@ function renderGame() {
       const p = g.players[m], now = si === cur.s && m === cur.pi && !over;
       const dot = !local && A.on.nr ? (A.on.online.has(p.id) ? '● ' : '○ ') : '';
       const fc = g.settings.mode === 'team' && CHM[p.ch] ? faceHTML(p.ch, sd.color, 22, p.name) + ' ' : '';
-      return dot + fc + (now ? `<b>${esc(p.name)}</b>` : esc(p.name)) + (!local && p.id === A.me ? ' (나)' : '');
+      const nm = p.out ? `<s>${esc(p.name)}</s>` : now ? `<b>${esc(p.name)}</b>` : esc(p.name);
+      return dot + fc + nm + (!local && p.id === A.me ? ' (나)' : '');
     }).join(', ');
-    return `<li class="${si === cur.s && !over ? 'now' : ''}" style="--c:${sd.color}">${faceHTML(sd.ch, sd.color, 36, sd.name)}<strong>${esc(sd.name)}</strong>` +
+    let counts = sd.out ? '나감' : `대기 ${nh} · 판 위 ${nb} · 났음 ${nd}/${ps.length}`;
+    if (g.settings.ability && !sd.out) {
+      const names = [...new Set(sd.members.map((m) => g.players[m].ch).filter((c) => E.ABIL[c]))].map((c) => {
+        const extra = c === 'gyeongmin' ? ` ${(g.saves || [])[si] || 0}회` : c === 'hanna' ? ` ${(g.rolls || [])[si] || 0}회` : '';
+        return E.ABIL[c].name + extra;
+      });
+      if (names.length) counts += ' · ' + names.join(', ');
+    }
+    return `<li class="${si === cur.s && !over ? 'now' : ''} ${sd.out ? 'out' : ''}" style="--c:${sd.color}">${faceHTML(sd.ch, sd.color, 36, sd.name)}<strong>${esc(sd.name)}${sd.out ? ' (나감)' : ''}</strong>` +
       (g.settings.mode === 'team' ? `<small class="mem">${mem}</small>` : (!local && A.on.nr ? `<small>${mem}</small>` : '')) +
-      `<div class="pips" title="빈 원 대기 · 흐린 원 판 위 · 찬 원 났음">${pips}</div><small>대기 ${nh} · 판 위 ${nb} · 났음 ${nd}/${ps.length}</small></li>`;
+      `<div class="pips" title="빈 원 대기 · 흐린 원 판 위 · 찬 원 났음">${sd.out ? '' : pips}</div><small>${counts}</small></li>`;
   }).join('');
   $('log').innerHTML = g.log.slice().reverse().map((l) => `<li>${esc(l)}</li>`).join('');
 }
@@ -904,21 +1064,28 @@ function pickSrc(src) {
   const g = G(); if (!g || !canAct() || g.phase !== 'move') return;
   if (!E.legal(g, A.sel.ri).some((o) => o.src === src)) return;
   if (A.sel.src === src) { doMove(); return; }
-  A.sel.src = src; render();
+  A.sel.src = src; A.sel.oi = 0; render();
 }
-function doMove() {
+function doMove(oi) {
   const g = G(); if (!g || !canAct() || g.phase !== 'move') return;
   const { ri, src } = A.sel;
-  if (!E.legal(g, ri).some((o) => o.src === src)) return;
-  A.sel = { ri: 0, src: null };
-  act((x) => E.move(x, ri, src));
+  const mine = E.legal(g, ri).filter((o) => o.src === src);
+  const o = mine[oi != null ? oi : (A.sel.oi || 0)] || mine[0];
+  if (!o) return;
+  A.sel = { ri: 0, src: null, oi: 0 };
+  act((x) => E.move(x, ri, src, o.alt));
 }
+$('altBtn').addEventListener('click', () => {
+  const g = G(); if (!g || !canAct()) return;
+  const n = E.legal(g, A.sel.ri).filter((o) => o.src === A.sel.src).length;
+  A.sel.oi = ((A.sel.oi || 0) + 1) % Math.max(1, n); render();
+});
 $('board').addEventListener('click', (e) => {
-  const go = e.target.closest('[data-go]'); if (go) { doMove(); return; }
+  const go = e.target.closest('[data-go]'); if (go) { doMove(+go.dataset.go); return; }
   const s = e.target.closest('[data-src]'); if (s) pickSrc(s.dataset.src);
 });
 $('homeBtn').addEventListener('click', () => pickSrc('H'));
-$('goBtn').addEventListener('click', doMove);
+$('goBtn').addEventListener('click', () => doMove());
 $('againBtn').addEventListener('click', () => {
   const g = G(); if (!g) return;
   const players = g.players.map((p) => ({ id: p.id, name: p.name, ch: p.ch || null }));
@@ -944,7 +1111,8 @@ function openMenu() {
       btns.push({ t: `지금 차례 넘기기 (${E.current(g).player.name})`, fn: () => act((x) => E.skip(x)) });
       btns.push({ t: '게임 그만하고 대기실로', fn: () => commit((d) => { d.status = 'lobby'; d.game = null; }) });
     }
-    btns.push({ t: '방 나가기', fn: goStart });
+    const playingMe = g && g.win == null && g.players.some((p) => p.id === A.me && !p.out);
+    btns.push({ t: '방 나가기', fn: playingMe ? () => dialog('<h2>이 판에서 나갈까요?</h2><p class="note">나가면 내 말은 판에서 빠지고, 나머지 사람끼리 계속해요.</p>', [{ t: '나가기', pri: true, fn: goStart }]) : goStart });
   } else if (A.screen === 'localgame') {
     btns.push({ t: '설정으로 돌아가기', fn: () => { A.screen = 'local'; buildLocalNames(); render(); } });
     btns.push({ t: '처음 화면으로', fn: () => { A.screen = 'start'; render(); } });
@@ -965,14 +1133,47 @@ function render() {
   document.body.classList.toggle('ingame', scr === 'game');
   $('pill').hidden = !(A.screen === 'online' || A.screen === 'localgame');
   $('pillCode').textContent = A.screen === 'online' ? (A.code || '') : '폰 하나';
+  if (scr !== 'start') stopRooms();
   if (scr === 'start') renderStart();
   else if (scr === 'local') renderLocal();
   else if (scr === 'lobby') renderLobby();
   else renderGame();
 }
 
+// ---------- 접속 확인 ----------
+// 20초마다 "나 아직 있어요"를 남기고, 소식이 끊긴 사람은 차례가 왔을 때 빼고 계속한다.
+// 이 일은 방장(방장이 없으면 남은 사람 중 맨 앞)이 맡고, 방장이 사라지면 방장도 넘겨받는다.
+let lastBeat = 0;
+function caretake() {
+  const r = A.room; if (!r) return;
+  const now = Date.now();
+  const fresh = (id) => id === A.me || now - lastSeen(A.plist.find((p) => p.id === id)) < STALE;
+  const g = r.status === 'playing' && r.game && r.game.win == null ? r.game : null;
+  const ids = g ? g.players.filter((p) => !p.out).map((p) => p.id) : lobbyPlayers().map((p) => p.id);
+  if (!ids.includes(A.me)) return;
+  const keeper = [r.host].concat(ids).find(fresh);
+  if (keeper !== A.me) return;
+  if (r.host !== A.me) {
+    const myNm = (A.plist.find((p) => p.id === A.me) || {}).name || myName();
+    commit((d) => { d.host = A.me; d.hostName = myNm; });
+    return;
+  }
+  if (g) {
+    const cur = E.current(g);
+    if (cur.player.id !== A.me && !fresh(cur.player.id)) commit((d) => { d.game = E.leave(d.game, cur.player.id); });
+  }
+}
+setInterval(() => {
+  if (A.screen !== 'online' || !A.code || !A.room || !A.on.db) return;
+  const now = Date.now();
+  if (A.plist.some((p) => p.id === A.me) && now - lastBeat > 20000) { lastBeat = now; myUpdate({ seen: now }); }
+  caretake();
+  render();
+}, 5000);
+
 function boot(data) {
   data = data || {};
+  { const m = /^#?([A-Za-z]{4})$/.exec(location.hash || ''); if (m) A.autoJoin = m[1].toUpperCase(); }
   if (data.local && Array.isArray(data.local.names)) A.local = data.local;
   if (data.lg && data.lg.pieces) A.lg = data.lg;
   if (data.screen === 'local') { A.screen = 'local'; buildLocalNames(); }
