@@ -36,18 +36,29 @@
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
-  // ---- 캐릭터 능력 (순한 버전: 전부 자동, 내 말·내 윷에만) ----
+  // ---- 캐릭터 능력 ----
   const ABIL = {
-    taewon: { name: '햇빛 정수리', desc: '세게 던져도 낙이 조금 덜 나요' },
-    seoyoung: { name: '짐승 괴력', desc: '세게 던지면 윷·모가 조금 더 잘 나와요' },
-    soyun: { name: '두 얼굴', desc: '빽도를 앞으로 1칸(도)으로도 쓸 수 있어요' },
-    jinyoung: { name: '긴 코', desc: '내 말은 참먹이에 딱 멈춰도 나요' },
-    gyeongmin: { name: '질긴 감자', desc: '한 판에 한 번, 잡혀도 대기 대신 1칸 뒤로만 밀려요' },
-    hanna: { name: '데굴데굴', desc: '새 말을 꺼낼 때 1칸 더 갈 수 있어요 (한 판에 3번, 쓸지 말지 골라요)' },
-    yeppi: { name: '살금살금', desc: '한 판에 한 번, 개나 걸이 나오면 1칸 덜 갈 수 있어요' },
+    taewon: { name: '햇빛 정수리', desc: '세게 던져도 낙이 덜 나와요. 낙 위험이 없으면 도가 25% 확률로 걸이 돼요.' },
+    seoyoung: { name: '짐승 괴력', desc: '약하게 던져도 윷·모 보너스가 있고, 세게 던지면 조금 더 커져요.' },
+    soyun: { name: '두 얼굴', desc: '빽도로 앞으로 1칸 갈 수도 있어요. 빽도를 끄면 빽도가 나올 때마다 걸로 바뀌어요.' },
+    jinyoung: { name: '긴 코', desc: '참먹이에 딱 서도 나요. 모두 이 규칙을 쓰면 참먹이 한 칸 전부터 나요.' },
+    gyeongmin: { name: '질긴 감자', desc: '한 판에 팀당 한 번, 잡힌 말 1개를 뒤로 물려 살려요. 출발 후 첫 두 칸에서는 발동하지 않아요.' },
+    hanna: { name: '데굴데굴', desc: '한 판에 한 번, 도·개·걸로 새 말을 꺼낼 때 1칸 더 갈 수 있어요.' },
+    yeppi: { name: '살금살금', desc: '한 판에 한 번, 판 위의 말을 걸 대신 개로 옮길 수 있어요.' },
   };
-  const TUNE = { taewonNak: 0.85, seoyoungBonus: 1.12, hannaPlus: 1, hannaUses: 3, potatoSteps: 1 }; // 컴퓨터 대국으로 맞춘 값
+  const TUNE = { nakReduction: 0.35, nakCap: 0.025, safeDo: 0.25, bigMin: 0.012, bigMax: 0.018 };
   const abilOf = (st, pi) => (st.settings.ability && st.players[pi] ? st.players[pi].ch : null);
+
+  // 회수는 이동한 사람별로 관리한다. 보호만 팀 전체가 공유한다.
+  function usesLeft(st, pi) {
+    const s = st.players[pi].side;
+    switch (abilOf(st, pi)) {
+      case 'gyeongmin': return Math.min(1, st.saves?.[s] || 0);
+      case 'hanna': return st.rollByPlayer?.[pi] ?? Math.min(1, st.rolls?.[s] || 0);
+      case 'yeppi': return st.sneak?.[pi] || 0;
+      default: return null;
+    }
+  }
 
   // 한 칸 앞으로. isStart: 이번 이동의 첫걸음인지(지름길은 멈춘 자리에서만 꺾는다)
   function step(node, prev, isStart) {
@@ -97,7 +108,14 @@
       if (cur === 'H') t = ['O0']; else t.push(cur);
       prev = cur; cur = nx; path.push(nx);
     }
-    if (((settings && settings.exactGoal) || ab === 'jinyoung') && cur === 'O0') { path.push('END'); return { dest: 'END', trail: [], path }; }
+    if (ab === 'jinyoung' && settings?.exactGoal && (cur === 'O19' || cur === 'B4')) {
+      path.push('O0', 'END'); return { dest: 'END', trail: [], path, longNose: true };
+    }
+    if ((settings?.exactGoal || ab === 'jinyoung') && cur === 'O0') {
+      path.push('END');
+      if (!settings?.exactGoal) return { dest: 'END', trail: [], path, longNose: true };
+      return { dest: 'END', trail: [], path };
+    }
     return { dest: cur, trail: t.slice(-40), path };
   }
 
@@ -145,6 +163,8 @@
     const wasCurrent = current(st).pi === pi;
     const s = st.players[pi].side;
     st.players[pi].out = true;
+    if (abilOf(st, pi) === 'gyeongmin' && st.saves &&
+        !st.sides[s].members.some((m) => !st.players[m].out && abilOf(st, m) === 'gyeongmin')) st.saves[s] = 0;
     if (st.sides[s].members.every((m) => st.players[m].out)) {
       st.sides[s].out = true;
       st.pieces.forEach((p) => { if (p.s === s && p.pos !== 'D') { p.pos = 'X'; p.tr = []; } });
@@ -252,12 +272,10 @@
       settings: { mode: cfg.mode === 'team' ? 'team' : 'solo', pieces: nPieces, backdo: cfg.backdo !== false, exactGoal: !!cfg.exactGoal, nak: cfg.nak !== false, ability: !!cfg.ability,
         timer: [0, 30, 60].includes(cfg.timer) ? cfg.timer : 30 }, // 한 번 던지기·옮기기 제한시간(초), 0 = 없음
       players, sides, pieces, order, ti: 0, mp: sides.map(() => 0),
-      // 질긴 감자 남은 횟수 (편마다, 그 편에 이경민 캐릭터가 몇 명인지)
-      saves: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'gyeongmin').length : 0)),
-      // 같은 팀에 예삐가 여럿이어도 각자 한 번씩 쓴다.
+      // 중복 선택해도 팀 보호는 한 번, 직접 쓰는 이동 능력은 각자 한 번.
+      saves: sides.map((x) => cfg.ability && x.members.some((m) => players[m].ch === 'gyeongmin') ? 1 : 0),
       sneak: players.map((p) => cfg.ability && p.ch === 'yeppi' ? 1 : 0),
-      // 데굴데굴 남은 횟수
-      rolls: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'hanna').length * TUNE.hannaUses : 0)),
+      rollByPlayer: players.map((p) => cfg.ability && p.ch === 'hanna' ? 1 : 0),
       tl: 1, pend: [], phase: 'throw', last: null, lm: null, log: [], win: null, seq: 0,
       ordr: dec.rolls, made: Date.now(),
       tt: Date.now() + (cfg.ability ? 6000 : 4000), // 지금 차례가 시작된 시각 (첫 판은 순서 정하기 보는 시간만큼 늦게)
@@ -277,37 +295,43 @@
     const power = typeof pw === 'number' ? Math.max(0, Math.min(1, pw)) : null;
     const risky = st.settings.nak !== false; // 낙을 끄면 세기는 모양만 바뀐다
     const ab = abilOf(st, cur.pi);
-    const nakP = nakChance(power) * (ab === 'taewon' ? TUNE.taewonNak : 1);
-    const bigP = Math.min(0.6, bigBonus(power) * (ab === 'seoyoung' ? TUNE.seoyoungBonus : 1));
+    const risk = risky ? nakChance(power) : 0;
+    const nakP = ab === 'taewon' ? risk - Math.min(risk * TUNE.nakReduction, TUNE.nakCap * (1 - risk)) : risk;
+    const baseBig = risky ? bigBonus(power) : 0;
+    const bigP = ab === 'seoyoung' ? baseBig + Math.min(TUNE.bigMax, TUNE.bigMin + baseBig * 0.06) : baseBig;
+    const nakRoll = risky ? rand() : 1;
+    let triggered = nakRoll < risk && nakRoll >= nakP;
     st.seq++;
-    if (risky && rand() < nakP) {
+    if (nakRoll < nakP) {
       st.tl -= 1;
       st.last = { st: sticks, v: 0, nak: true, pw: power, by: cur.pi, seq: st.seq };
       log(st, cur.player.name + ': 낙! 윷이 멍석 밖으로 나갔어요');
       if (st.tl <= 0) { st.tl = 0; st.phase = 'move'; settle(st); }
       return st;
     }
-    if (risky && rand() < bigP) {
+    const bigRoll = risky || bigP > 0 ? rand() : 1;
+    if (bigRoll < bigP) {
+      if (bigRoll >= baseBig && !sticks.every((x) => x === sticks[0])) triggered = true;
       const yut = rand() < 0.6;
       sticks = [yut, yut, yut, yut]; // 윷 = 넷 다 배, 모 = 넷 다 등
     }
     const n = sticks.filter(Boolean).length;
     let v = n === 0 ? 5 : n;
     if (n === 1 && sticks[0] && st.settings.backdo) v = -1;
+    if (v === 1 && ((ab === 'taewon' && risk === 0 && rand() < TUNE.safeDo) ||
+        (ab === 'soyun' && !st.settings.backdo && sticks[0]))) {
+      v = 3; sticks = [true, true, true, false]; triggered = true;
+    }
     st.pend.push(v);
     if (v < 4) st.tl -= 1;
     st.last = { st: sticks, v, pw: power, by: cur.pi, seq: st.seq };
-    log(st, cur.player.name + ': ' + NAME[v] + (v >= 4 ? '! 한 번 더' : ''));
+    log(st, cur.player.name + ': ' + (triggered ? ABIL[ab].name + '! ' : '') + NAME[v] + (v >= 4 ? '! 한 번 더' : ''));
     if (st.tl <= 0) { st.tl = 0; st.phase = 'move'; settle(st); }
     return st;
   }
 
-  function canSneak(st, pi, r) {
-    return (r === 2 || r === 3) && abilOf(st, pi) === 'yeppi' && st.sneak?.[pi] === 1;
-  }
-
   // 선택지: {src, dest, path, n, alt} — alt: 능력으로 바꾼 이동
-  //   두 얼굴(김소윤): alt 1 = 빽도를 앞으로 1칸으로 / 데굴데굴(박한나): alt k = 새 말이 k칸 더
+  //   +1은 두 얼굴 또는 데굴데굴, -1은 살금살금.
   function legal(st, ri) {
     const r = st.pend[ri];
     if (r == null || st.phase !== 'move') return [];
@@ -324,26 +348,27 @@
       const w = walk(p.pos, p.tr, r, st.settings, ab);
       if (w) out.push({ src: p.pos, dest: w.dest, path: w.path, n, alt: 0 });
       if (two) { const f = walk(p.pos, p.tr, 1, st.settings, ab); if (f) out.push({ src: p.pos, dest: f.dest, path: f.path, n, alt: 1 }); }
-      if (canSneak(st, pi, r) && w && w.dest !== 'END') {
+      if (ab === 'yeppi' && r === 3 && p.pos !== 'H' && w && w.dest !== 'END' && usesLeft(st, pi)) {
         const f = walk(p.pos, p.tr, r - 1, st.settings, ab);
         if (f) out.push({ src: p.pos, dest: f.dest, path: f.path, n, alt: -1 });
       }
-      if (p.pos === 'H' && r > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) {
-        for (let k = 1; k <= TUNE.hannaPlus; k++) { const f = walk('H', [], r + k, st.settings, ab); if (f) out.push({ src: 'H', dest: f.dest, path: f.path, n, alt: k }); }
+      if (ab === 'hanna' && p.pos === 'H' && r > 0 && r <= 3 && usesLeft(st, pi)) {
+        const f = walk('H', [], r + 1, st.settings, ab);
+        out.push({ src: 'H', dest: f.dest, path: f.path, n, alt: 1 });
       }
     });
     return out;
   }
 
-  // 질긴 감자: 잡힌 말이 대기 대신 지나온 길로 1칸 뒤(다른 편이 없는 칸까지)로 물러난다
+  // 출발점 O0은 결승 칸이기도 하므로 보호로 그 칸까지 거슬러 올라가면 안 된다.
   function potatoBack(st, victims, from, movers) {
     let t = st.pieces[victims[0]].tr.slice(), node = from;
     for (let k = 1; k <= 40; k++) {
       const cand = t.length ? t.pop() : (node === 'O0' ? 'H' : backDefault(node));
-      if (!cand || cand === 'H') return null;
+      if (!cand || cand === 'H' || cand === 'O0' || cand === 'O1') return null;
       node = cand;
       const vs = st.pieces[victims[0]].s;
-      if (k >= TUNE.potatoSteps && !st.pieces.some((p, i) => p.pos === cand && p.s !== vs && !movers.includes(i))) return { node: cand, trail: t };
+      if (!st.pieces.some((p, i) => p.pos === cand && p.s !== vs && !movers.includes(i))) return { node: cand, trail: t };
     }
     return null;
   }
@@ -356,12 +381,14 @@
     const { s, pi, player } = current(st);
     const ab = abilOf(st, pi);
     let r = r0;
-    if (alt && r0 < 0 && ab === 'soyun') r = 1;
-    else if (alt > 0 && src === 'H' && r0 > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) { r = r0 + Math.min(alt, TUNE.hannaPlus); st.rolls[s] -= 1; }
-    else if (alt === -1) {
-      if (!canSneak(st, pi, r0) || !legal(st, ri).some((o) => o.src === src && o.alt === -1)) return st0;
-      r = r0 - 1;
-      st.sneak[pi] = 0;
+    if (alt) {
+      if (!legal(st, ri).some((o) => o.src === src && o.alt === alt)) return st0;
+      r = r0 < 0 ? 1 : r0 + alt;
+      if (ab === 'yeppi') st.sneak[pi] = 0;
+      if (ab === 'hanna') {
+        if (st.rollByPlayer) st.rollByPlayer[pi] = 0;
+        else st.rolls[s] = 0; // 이전 버전에서 시작한 방
+      }
     }
     let movers;
     if (src === 'H') {
@@ -382,7 +409,7 @@
     if (r0 < 0 && r > 0) notes.push('두 얼굴! 빽도를 앞으로 썼어요');
     if (r0 > 0 && r < r0) notes.push('살금살금! ' + NAME[r0] + '에서 1칸 덜 갔어요');
     if (r0 > 0 && r > r0) notes.push(`데굴데굴! ${r - r0}칸 더 굴렀어요`);
-    if (w.dest === 'END' && ab === 'jinyoung' && w.path[w.path.length - 2] === 'O0' && !st.settings.exactGoal) notes.push('긴 코! 참먹이에서 바로 났어요');
+    if (w.longNose) notes.push(st.settings.exactGoal ? '긴 코! 참먹이 한 칸 전에서 났어요' : '긴 코! 참먹이에서 바로 났어요');
     if (w.dest === 'END') {
       movers.forEach((i) => { st.pieces[i].pos = 'D'; st.pieces[i].tr = []; });
     } else {
@@ -394,9 +421,9 @@
         const back = st.saves && st.saves[vs] > 0 ? potatoBack(st, vic, w.dest, movers) : null;
         vics.push({ s: +vs, n: vic.length, to: back ? back.node : 'H' });
         if (back) {
-          st.saves[vs] -= 1;
-          vic.forEach((i) => { st.pieces[i].pos = back.node; st.pieces[i].tr = back.trail.slice(); });
-          notes.push(`질긴 감자! ${st.sides[vs].name} 말이 대기 대신 1칸 뒤로만 밀렸어요`);
+          st.saves[vs] = 0;
+          vic.forEach((i, k) => { st.pieces[i].pos = k === 0 ? back.node : 'H'; st.pieces[i].tr = k === 0 ? back.trail : []; });
+          notes.push(`질긴 감자! ${st.sides[vs].name} 말 1개만 뒤로 물려 살렸어요`);
         } else vic.forEach((i) => { st.pieces[i].pos = 'H'; st.pieces[i].tr = []; });
       });
       joined = st.pieces.filter((p) => p.s === s && p.pos === w.dest).length;
@@ -429,7 +456,7 @@
 
   // 뭔가 바뀔 때마다 '이번 차례 시작 시각'을 새로 찍는다 (제한시간용)
   const stamped = (f) => function (st0) { const r = f.apply(null, arguments); if (r && r !== st0) r.tt = Date.now(); return r; };
-  const api = { XY, BIG, NAME, ABIL, TUNE, nakChance, bigBonus, P_FLAT, leave: stamped(leave), SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame,
+  const api = { XY, BIG, NAME, ABIL, TUNE, usesLeft, nakChance, bigBonus, P_FLAT, leave: stamped(leave), SOLO_COLORS, TEAM_NAMES, TEAM_COLORS, walk, step, newGame,
     throwSticks: stamped(throwSticks), legal, move: stamped(move), skip: stamped(skip), current, usable, rank, remain, decideOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.YutEngine = api;

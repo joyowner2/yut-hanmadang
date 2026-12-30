@@ -421,7 +421,7 @@ body.ingame .bubbles{top:96px}
 
 <script src="config.js"></script>
 <script src="net-supabase.js"></script>
-<script src="engine.js?v=yeppi1"></script>
+<script src="engine.js?v=balance-20261231-1"></script>
 <script>
 {
 const E = window.YutEngine;
@@ -434,14 +434,14 @@ const LS = {
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DEF = { mode: 'solo', teams: 2, pieces: 3, backdo: true, exactGoal: false, nak: true, ability: 0, timer: 30 };
 const X = E.XY;
-// 캐릭터: 사진이 오는 대로 여기에 추가
+// 뻥카클럽의 캐릭터 이름과 순서. 방에 저장된 캐릭터 ID는 유지한다.
 const CHARS = [
-  { id: 'gyeongmin', name: '이경민', src: 'chars/gyeongmin.webp' },
-  { id: 'seoyoung', name: '황서영', src: 'chars/seoyoung_v2.webp' },
-  { id: 'soyun', name: '김소윤', src: 'chars/soyun_v2.webp' },
-  { id: 'jinyoung', name: '유진영', src: 'chars/jinyoung.webp' },
-  { id: 'taewon', name: '장태원', src: 'chars/taewon_v2.webp' },
-  { id: 'hanna', name: '박한나', src: 'chars/hanna.webp' },
+  { id: 'taewon', name: '짱가', src: 'chars/taewon_v2.webp' },
+  { id: 'seoyoung', name: '셩셩', src: 'chars/seoyoung_v2.webp' },
+  { id: 'soyun', name: '쏘', src: 'chars/soyun_v2.webp' },
+  { id: 'gyeongmin', name: '이깅민', src: 'chars/gyeongmin.webp' },
+  { id: 'jinyoung', name: '코쟁이', src: 'chars/jinyoung.webp' },
+  { id: 'hanna', name: '박원미', src: 'chars/hanna.webp' },
   { id: 'yeppi', name: '예삐', src: 'chars/yeppi.webp' },
 ];
 const CHM = Object.fromEntries(CHARS.map((c) => [c.id, c]));
@@ -495,7 +495,7 @@ function rules() {
   <li>참먹이(오른쪽 아래)를 지나가야 말이 나요. 말을 전부 먼저 내보내면 이겨요.</li>
   <li>팀전(편윷)은 한 팀이 말을 같이 쓰고, 팀원이 차례마다 번갈아 던져요.</li></ul>
   <h2 style="font-size:20px;margin-top:6px">캐릭터 능력 모드</h2><ul>${CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b>: ${esc(E.ABIL[c.id].desc)}</li>` : '').join('')}
-  <li>능력은 버튼 없이 저절로 적용돼요. 두 얼굴, 데굴데굴, 살금살금은 말을 옮길 때 '능력 쓰기' 버튼으로 쓸지 말지 골라요.</li></ul>`, []);
+  <li>두 얼굴, 데굴데굴, 살금살금은 말을 옮길 때 ‘능력 쓰기’로 선택해요. 나머지는 자동으로 발동해요.</li></ul>`, []);
 }
 $('rulesBtn1').addEventListener('click', rules);
 const seg = (id) => String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 120) || 'x';
@@ -544,7 +544,7 @@ function settingsHTML(s, off) {
   const b = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${cur(k) === String(v)}" ${d}>${t}</button>`;
   return `<div class="set">
     <div class="seg"><span>모드</span>${b('ability', 0, '일반')}${b('ability', 1, '캐릭터 능력')}</div>
-    ${+s.ability ? `<p class="note">캐릭터마다 작은 능력이 자동으로 붙어요. 캐릭터를 안 고른 사람은 무작위로 받아요.</p>` : ''}
+    ${+s.ability ? `<p class="note">이동 능력은 ‘능력 쓰기’로 선택해요. 캐릭터를 고르지 않으면 무작위로 배정돼요.</p>` : ''}
     <div class="seg"><span>방식</span>${b('mode', 'solo', '개인전')}${b('mode', 'team', '팀전 (편윷)')}</div>
     ${s.mode === 'team' ? `<div class="seg"><span>팀 수</span>${b('teams', 2, '2팀')}${b('teams', 3, '3팀')}</div>` : ''}
     <div class="seg"><span>말 개수</span>${b('pieces', 2, '2개')}${b('pieces', 3, '3개')}${b('pieces', 4, '4개')}</div>
@@ -1507,8 +1507,10 @@ function abilityDialog(g, focus) {
     const sd = g.sides[s];
     return sd.members.map((m) => {
       const p = g.players[m], ab = E.ABIL[p.ch]; if (!ab) return '';
-      const extra = p.ch === 'yeppi' ? ` · 남은 ${g.sneak?.[m] || 0}번` : p.ch === 'gyeongmin' ? ` · 남은 ${(g.saves || [])[s] || 0}번` : p.ch === 'hanna' ? ` · 남은 ${(g.rolls || [])[s] || 0}번` : '';
-      return `<li class="${s === focus ? 'hl' : ''}">${faceHTML(p.ch, sd.color, 40, p.name)}<div><b>${esc(p.name)}${p.id === A.me && A.screen === 'online' ? ' (나)' : ''}</b><span class="an">${esc(ab.name)}${extra}</span><small>${esc(ab.desc)}</small></div></li>`;
+      const left = E.usesLeft(g, m), extra = left == null ? '' : ` · 남은 ${left}회`;
+      const nickname = CHM[p.ch]?.name;
+      const who = nickname && p.name !== nickname ? `${p.name} · ${nickname}` : p.name;
+      return `<li class="${s === focus ? 'hl' : ''}">${faceHTML(p.ch, sd.color, 40, p.name)}<div><b>${esc(who)}${p.id === A.me && A.screen === 'online' ? ' (나)' : ''}</b><span class="an">${esc(ab.name)}${extra}</span><small>${esc(ab.desc)}</small></div></li>`;
     }).join('');
   }).join('');
   dialog(`<h2>캐릭터 능력</h2><ul class="abl">${rows}</ul>`, []);
@@ -1614,7 +1616,7 @@ function renderGame() {
   if (mv) {
     const hide = (k, s, n) => { if (at[k] && at[k].s === s) { at[k].n -= n; if (at[k].n <= 0) delete at[k]; } };
     hide(g.lm.dest, g.lm.s, g.lm.n || 1);
-    (g.lm.vic || []).forEach((v) => { if (v.to !== 'H') hide(v.to, v.s, v.n); });
+    (g.lm.vic || []).forEach((v) => { if (v.to !== 'H') hide(v.to, v.s, 1); });
   }
   const srcs = new Set(opts.map((o) => o.src));
   let dyn = '';
@@ -1663,7 +1665,10 @@ function renderGame() {
     let counts = sd.out ? '나감' : `대기 ${nh} · 판 위 ${nb} · 났음 ${nd}/${ps.length}`;
     if (g.settings.ability && !sd.out) {
       const names = [...new Set(sd.members.map((m) => g.players[m].ch).filter((c) => E.ABIL[c]))].map((c) => {
-        const extra = c === 'yeppi' ? ` ${sd.members.reduce((n, m) => n + (g.sneak?.[m] || 0), 0)}회` : c === 'gyeongmin' ? ` ${(g.saves || [])[si] || 0}회` : c === 'hanna' ? ` ${(g.rolls || [])[si] || 0}회` : '';
+        const members = sd.members.filter((m) => g.players[m].ch === c && !g.players[m].out);
+        const shared = c === 'gyeongmin' || (c === 'hanna' && !g.rollByPlayer);
+        const uses = (shared ? members.slice(0, 1) : members).map((m) => E.usesLeft(g, m));
+        const extra = uses[0] == null ? '' : ` ${uses.reduce((sum, n) => sum + n, 0)}회`;
         return E.ABIL[c].name + extra;
       });
       if (names.length) counts += ' · ' + names.join(', ');
