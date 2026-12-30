@@ -355,6 +355,11 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .dlg .box{background:var(--pan);border-radius:18px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px;max-height:86vh;overflow:auto}
 .dlg h2{font-size:24px}.dlg ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
 .dlg .col{display:grid;gap:8px}
+.dlg .col.char-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.char-grid button{display:flex;justify-content:center;align-items:center;gap:6px;padding:6px 3px;min-height:52px;line-height:1.2;font-size:15px;word-break:keep-all}
+.char-grid button[aria-pressed=true]{border-color:var(--yel);background:#3a3010}
+.char-grid button img{width:37px;height:37px;object-fit:contain;flex:none}
+.char-grid button:last-child{grid-column:1/-1}
 .chatb{position:relative}
 .badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font:12px/20px system-ui;padding:0 5px;text-align:center}
 .bubbles{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;z-index:9;pointer-events:none;width:min(92vw,420px)}
@@ -416,7 +421,7 @@ body.ingame .bubbles{top:96px}
 
 <script src="config.js"></script>
 <script src="net-supabase.js"></script>
-<script src="engine.js"></script>
+<script src="engine.js?v=yeppi1"></script>
 <script>
 {
 const E = window.YutEngine;
@@ -437,6 +442,7 @@ const CHARS = [
   { id: 'jinyoung', name: '유진영', src: 'chars/jinyoung.webp' },
   { id: 'taewon', name: '장태원', src: 'chars/taewon_v2.webp' },
   { id: 'hanna', name: '박한나', src: 'chars/hanna.webp' },
+  { id: 'yeppi', name: '예삐', src: 'chars/yeppi.webp' },
 ];
 const CHM = Object.fromEntries(CHARS.map((c) => [c.id, c]));
 function faceHTML(ch, color, size, name) {
@@ -462,9 +468,14 @@ function toast(msg) {
 function dialog(html, btns) {
   $('dlgBody').innerHTML = html;
   const box = $('dlgBtns'); box.innerHTML = '';
+  box.classList.toggle('char-grid', btns.some((b) => b.pic));
   btns.concat([{ t: '닫기' }]).forEach((b) => {
     const el = document.createElement('button');
     el.textContent = b.t; if (b.pri) el.className = 'pri';
+    if (b.pic) {
+      const img = document.createElement('img'); img.src = b.pic; img.alt = ''; el.prepend(img);
+      el.setAttribute('aria-pressed', String(b.chosen));
+    }
     el.addEventListener('click', () => { $('dlg').hidden = true; if (b.fn) b.fn(); });
     box.appendChild(el);
   });
@@ -484,7 +495,7 @@ function rules() {
   <li>참먹이(오른쪽 아래)를 지나가야 말이 나요. 말을 전부 먼저 내보내면 이겨요.</li>
   <li>팀전(편윷)은 한 팀이 말을 같이 쓰고, 팀원이 차례마다 번갈아 던져요.</li></ul>
   <h2 style="font-size:20px;margin-top:6px">캐릭터 능력 모드</h2><ul>${CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b>: ${esc(E.ABIL[c.id].desc)}</li>` : '').join('')}
-  <li>능력은 버튼 없이 저절로 적용돼요. 두 얼굴과 데굴데굴만 말을 옮길 때 '능력 쓰기' 버튼으로 쓸지 말지 골라요.</li></ul>`, []);
+  <li>능력은 버튼 없이 저절로 적용돼요. 두 얼굴, 데굴데굴, 살금살금은 말을 옮길 때 '능력 쓰기' 버튼으로 쓸지 말지 골라요.</li></ul>`, []);
 }
 $('rulesBtn1').addEventListener('click', rules);
 const seg = (id) => String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 120) || 'x';
@@ -798,7 +809,7 @@ function localPick(i) {
   const L = A.local; L.ch = L.ch || [];
   const set = (id) => { L.ch[i] = id; buildLocalNames(); };
   const ab = +L.settings.ability;
-  const btns = CHARS.map((c) => ({ t: ab && E.ABIL[c.id] ? `${c.name} · ${E.ABIL[c.id].name}` : c.name, fn: () => set(c.id) }));
+  const btns = CHARS.map((c) => ({ pic: c.src, chosen: L.ch[i] === c.id, t: ab && E.ABIL[c.id] ? `${c.name} · ${E.ABIL[c.id].name}` : c.name, fn: () => set(c.id) }));
   btns.push({ t: '캐릭터 없이', fn: () => set(null) });
   const list = ab ? `<ul class="abil">${CHARS.map((c) => E.ABIL[c.id] ? `<li><b>${esc(c.name)} · ${esc(E.ABIL[c.id].name)}</b> — ${esc(E.ABIL[c.id].desc)}</li>` : '').join('')}</ul>` : '';
   dialog(`<h2>${i + 1}번 캐릭터</h2><p class="note">같은 캐릭터를 여러 명이 골라도 돼요. 말 테두리 색으로 구분해요.</p>${list}`, btns);
@@ -1496,7 +1507,7 @@ function abilityDialog(g, focus) {
     const sd = g.sides[s];
     return sd.members.map((m) => {
       const p = g.players[m], ab = E.ABIL[p.ch]; if (!ab) return '';
-      const extra = p.ch === 'gyeongmin' ? ` · 남은 ${(g.saves || [])[s] || 0}번` : p.ch === 'hanna' ? ` · 남은 ${(g.rolls || [])[s] || 0}번` : '';
+      const extra = p.ch === 'yeppi' ? ` · 남은 ${g.sneak?.[m] || 0}번` : p.ch === 'gyeongmin' ? ` · 남은 ${(g.saves || [])[s] || 0}번` : p.ch === 'hanna' ? ` · 남은 ${(g.rolls || [])[s] || 0}번` : '';
       return `<li class="${s === focus ? 'hl' : ''}">${faceHTML(p.ch, sd.color, 40, p.name)}<div><b>${esc(p.name)}${p.id === A.me && A.screen === 'online' ? ' (나)' : ''}</b><span class="an">${esc(ab.name)}${extra}</span><small>${esc(ab.desc)}</small></div></li>`;
     }).join('');
   }).join('');
@@ -1585,12 +1596,12 @@ function renderGame() {
   $('homeBtn').style.outline = sel.src === 'H' ? '3px solid var(--yel)' : '';
   $('goBtn').hidden = over || g.phase !== 'move' || !mine;
   $('goBtn').disabled = !selOpt;
-  const altTxt = selOpt && selOpt.alt ? (g.pend[sel.ri] < 0 ? ' (두 얼굴: 앞으로)' : ` (데굴데굴: +${selOpt.alt}칸)`) : '';
+  const altTxt = selOpt && selOpt.alt ? (g.pend[sel.ri] < 0 ? ' (두 얼굴: 앞으로)' : selOpt.alt === -1 ? ' (살금살금 −1칸)' : ` (데굴데굴: +${selOpt.alt}칸)`) : '';
   $('goBtn').textContent = selOpt ? (selOpt.dest === 'END' ? `${E.NAME[g.pend[sel.ri]]} — 말 내보내기${altTxt}` : `${E.NAME[g.pend[sel.ri]]} — 이동${selOpt.n > 1 ? ` (${selOpt.n}개 업고)` : ''}${altTxt}`) : '말을 먼저 고르세요';
   $('altBtn').hidden = over || !mine || selOpts.length < 2;
   if (selOpts.length > 1) {
     const nx = selOpts[((sel.oi || 0) + 1) % selOpts.length];
-    $('altBtn').textContent = nx.alt ? (g.pend[sel.ri] < 0 ? '능력 쓰기: 빽도를 앞으로 1칸' : `능력 쓰기: ${nx.alt}칸 더 굴리기`) : '능력 안 쓰기';
+    $('altBtn').textContent = nx.alt ? (g.pend[sel.ri] < 0 ? '능력 쓰기: 빽도를 앞으로 1칸' : nx.alt === -1 ? '능력 쓰기 · 1칸 덜 가기' : `능력 쓰기: ${nx.alt}칸 더 굴리기`) : '능력 안 쓰기';
   }
   $('acts').hidden = over;
 
@@ -1652,7 +1663,7 @@ function renderGame() {
     let counts = sd.out ? '나감' : `대기 ${nh} · 판 위 ${nb} · 났음 ${nd}/${ps.length}`;
     if (g.settings.ability && !sd.out) {
       const names = [...new Set(sd.members.map((m) => g.players[m].ch).filter((c) => E.ABIL[c]))].map((c) => {
-        const extra = c === 'gyeongmin' ? ` ${(g.saves || [])[si] || 0}회` : c === 'hanna' ? ` ${(g.rolls || [])[si] || 0}회` : '';
+        const extra = c === 'yeppi' ? ` ${sd.members.reduce((n, m) => n + (g.sneak?.[m] || 0), 0)}회` : c === 'gyeongmin' ? ` ${(g.saves || [])[si] || 0}회` : c === 'hanna' ? ` ${(g.rolls || [])[si] || 0}회` : '';
         return E.ABIL[c].name + extra;
       });
       if (names.length) counts += ' · ' + names.join(', ');

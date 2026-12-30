@@ -44,6 +44,7 @@
     jinyoung: { name: '긴 코', desc: '내 말은 참먹이에 딱 멈춰도 나요' },
     gyeongmin: { name: '질긴 감자', desc: '한 판에 한 번, 잡혀도 대기 대신 1칸 뒤로만 밀려요' },
     hanna: { name: '데굴데굴', desc: '새 말을 꺼낼 때 1칸 더 갈 수 있어요 (한 판에 3번, 쓸지 말지 골라요)' },
+    yeppi: { name: '살금살금', desc: '한 판에 한 번, 개나 걸이 나오면 1칸 덜 갈 수 있어요' },
   };
   const TUNE = { taewonNak: 0.85, seoyoungBonus: 1.12, hannaPlus: 1, hannaUses: 3, potatoSteps: 1 }; // 컴퓨터 대국으로 맞춘 값
   const abilOf = (st, pi) => (st.settings.ability && st.players[pi] ? st.players[pi].ch : null);
@@ -253,6 +254,8 @@
       players, sides, pieces, order, ti: 0, mp: sides.map(() => 0),
       // 질긴 감자 남은 횟수 (편마다, 그 편에 이경민 캐릭터가 몇 명인지)
       saves: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'gyeongmin').length : 0)),
+      // 같은 팀에 예삐가 여럿이어도 각자 한 번씩 쓴다.
+      sneak: players.map((p) => cfg.ability && p.ch === 'yeppi' ? 1 : 0),
       // 데굴데굴 남은 횟수
       rolls: sides.map((x) => (cfg.ability ? x.members.filter((m) => players[m].ch === 'hanna').length * TUNE.hannaUses : 0)),
       tl: 1, pend: [], phase: 'throw', last: null, lm: null, log: [], win: null, seq: 0,
@@ -299,6 +302,10 @@
     return st;
   }
 
+  function canSneak(st, pi, r) {
+    return (r === 2 || r === 3) && abilOf(st, pi) === 'yeppi' && st.sneak?.[pi] === 1;
+  }
+
   // 선택지: {src, dest, path, n, alt} — alt: 능력으로 바꾼 이동
   //   두 얼굴(김소윤): alt 1 = 빽도를 앞으로 1칸으로 / 데굴데굴(박한나): alt k = 새 말이 k칸 더
   function legal(st, ri) {
@@ -317,6 +324,10 @@
       const w = walk(p.pos, p.tr, r, st.settings, ab);
       if (w) out.push({ src: p.pos, dest: w.dest, path: w.path, n, alt: 0 });
       if (two) { const f = walk(p.pos, p.tr, 1, st.settings, ab); if (f) out.push({ src: p.pos, dest: f.dest, path: f.path, n, alt: 1 }); }
+      if (canSneak(st, pi, r) && w && w.dest !== 'END') {
+        const f = walk(p.pos, p.tr, r - 1, st.settings, ab);
+        if (f) out.push({ src: p.pos, dest: f.dest, path: f.path, n, alt: -1 });
+      }
       if (p.pos === 'H' && r > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) {
         for (let k = 1; k <= TUNE.hannaPlus; k++) { const f = walk('H', [], r + k, st.settings, ab); if (f) out.push({ src: 'H', dest: f.dest, path: f.path, n, alt: k }); }
       }
@@ -347,6 +358,11 @@
     let r = r0;
     if (alt && r0 < 0 && ab === 'soyun') r = 1;
     else if (alt > 0 && src === 'H' && r0 > 0 && ab === 'hanna' && st.rolls && st.rolls[s] > 0) { r = r0 + Math.min(alt, TUNE.hannaPlus); st.rolls[s] -= 1; }
+    else if (alt === -1) {
+      if (!canSneak(st, pi, r0) || !legal(st, ri).some((o) => o.src === src && o.alt === -1)) return st0;
+      r = r0 - 1;
+      st.sneak[pi] = 0;
+    }
     let movers;
     if (src === 'H') {
       const i = st.pieces.findIndex((p) => p.s === s && p.pos === 'H');
@@ -364,6 +380,7 @@
     let joined = 0;
     const notes = [];
     if (r0 < 0 && r > 0) notes.push('두 얼굴! 빽도를 앞으로 썼어요');
+    if (r0 > 0 && r < r0) notes.push('살금살금! ' + NAME[r0] + '에서 1칸 덜 갔어요');
     if (r0 > 0 && r > r0) notes.push(`데굴데굴! ${r - r0}칸 더 굴렀어요`);
     if (w.dest === 'END' && ab === 'jinyoung' && w.path[w.path.length - 2] === 'O0' && !st.settings.exactGoal) notes.push('긴 코! 참먹이에서 바로 났어요');
     if (w.dest === 'END') {
