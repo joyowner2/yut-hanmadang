@@ -110,7 +110,12 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .plist li b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plist small{color:var(--mut);font-size:12px}
 .plist input{flex:1;min-height:40px}
-.tm{min-height:36px;padding:0 12px;border-radius:999px;font-size:14px;color:#fff;background:var(--c)}
+.rosterHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.shuffle{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;border:1px solid var(--yel);color:var(--yel);background:#121931;font-weight:700}
+.shuffle:active:not(:disabled){background:var(--yel);color:#1b1404}
+.tm{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:14px;color:#fff;background:var(--c)}
+.tm:disabled{opacity:1}
+.tm[data-color="2"]{color:#1b1404}
 .dot{width:9px;height:9px;border-radius:50%;background:#56607f;flex:none}.dot.on{background:var(--ok)}
 .bigcode{font:clamp(44px,9vw,64px) "Black Han Sans";letter-spacing:.18em;color:var(--yel);line-height:1}
 .pick{display:flex;gap:8px;flex-wrap:wrap}
@@ -125,7 +130,9 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 <main id="local" class="wrap" hidden>
   <div class="two">
     <div class="card">
-      <h2>누가 하나요?</h2>
+      <div class="rosterHead"><h2>누가 하나요?</h2>
+        <button class="shuffle" id="locShuffle" hidden><svg width="18" height="18" aria-hidden="true"><use href="#shuffleIcon"/></svg>팀 섞기</button>
+      </div>
       <p class="note">이름을 비워 두면 1번, 2번…으로 불러요. 최대 6명.</p>
       <ul class="plist" id="locNames"></ul>
       <div class="row"><button id="locAdd">사람 추가</button><button id="locDel">한 명 빼기</button></div>
@@ -145,7 +152,9 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mut)}
       <p class="note">친구에게 이 코드를 알려 주세요</p>
       <div class="row" style="align-items:center"><div class="bigcode" id="lobCode">····</div><button id="copyBtn" style="flex:0 0 auto">코드 복사</button><button class="pri" id="shareBtn" style="flex:0 0 auto" hidden>링크 보내기</button></div>
       <p class="note">친구도 이 윷놀이 페이지를 열고 '들어가기'에 코드를 넣으면 돼요.</p>
-      <h2 id="lobCount">참가자</h2>
+      <div class="rosterHead"><h2 id="lobCount">참가자</h2>
+        <button class="shuffle" id="lobShuffle" hidden><svg width="18" height="18" aria-hidden="true"><use href="#shuffleIcon"/></svg>팀 섞기</button>
+      </div>
       <ul class="plist" id="lobList"></ul>
       <p class="note" id="lobOver" hidden></p>
       <div id="lobPickBox"><h2 style="font-size:22px;margin-bottom:8px">내 캐릭터 고르기</h2><div class="pick" id="lobPick"></div><ul class="abil" id="lobAbil" hidden></ul></div>
@@ -368,6 +377,9 @@ body.ingame .bubbles{top:96px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1326;border:1px solid var(--line);color:var(--ink);padding:12px 16px;border-radius:12px;max-width:min(92vw,460px);z-index:11;font-size:15px}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="tokClip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="shuffleIcon" viewBox="0 0 24 24">
+  <path d="M3 5h2c4 0 5 4 6 5m3 5c1 2 2 4 5 4h2m-3-3 3 3-3 3M3 19h2c6 0 8-14 14-14h2m-3-3 3 3-3 3" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol></svg>
 <div class="ov" id="win" hidden><div class="ovbox endbox" role="dialog" aria-labelledby="winT">
   <div class="winf" id="winF"></div><div class="disp" id="winT"></div>
   <ol class="rank" id="rankList"></ol>
@@ -375,6 +387,7 @@ body.ingame .bubbles{top:96px}
   <p class="anote" id="myMoney" hidden></p>
   <p class="anote" id="againNote"></p>
   <div class="row"><button class="pri" id="againBtn">한 판 더</button><button id="endLeave">나가기</button></div>
+  <button id="endShuffle" hidden>팀 섞고 대기실로</button>
   <div class="row"><button id="toLobbyBtn">대기실로</button><button id="endChat" hidden>채팅</button><button id="peekBtn">판 보기</button></div>
 </div></div>
 <div class="ov" id="ordOv" hidden><div class="ovbox ordbox" role="dialog" aria-labelledby="ordT">
@@ -738,15 +751,44 @@ function tryAutoJoin() {
   else { $('codeIn').value = code; toast('이름을 쓰고 들어가기를 누르면 바로 그 방으로 들어가요'); $('nameIn').focus(); }
 }
 
+// 인원 차이가 1명 이하인 배정만 추첨한다. 최대 6명, 3팀이라 전부 확인해도 3^6가지다.
+function shuffledTeams(current, n) {
+  const size = current.length, min = Math.floor(size / n), max = Math.ceil(size / n);
+  const counts = Array(n).fill(0), next = [], choices = [];
+  function collect() {
+    if (next.length === size) {
+      if (counts.some((count) => count < min)) return;
+      // 같은 팀의 첫 사람을 비교하면 색만 바뀐 조합도 걸러진다. 전부 1인 팀이면 색을 섞는다.
+      const same = next.every((t, i) => size > n
+        ? next.indexOf(t) === current.indexOf(current[i]) : t === current[i]);
+      if (!same) choices.push(next.slice());
+      return;
+    }
+    for (let t = 0; t < n; t++) {
+      if (counts[t] >= max) continue;
+      counts[t]++; next.push(t);
+      collect();
+      next.pop(); counts[t]--;
+    }
+  }
+  collect();
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
 // ---------- 폰 하나 모드 ----------
+function localTeam(i) {
+  const L = A.local, t = L.teamOf[i], n = L.settings.teams;
+  return t != null && t < n ? t : i % n;
+}
 function buildLocalNames() {
-  const L = A.local, team = L.settings.mode === 'team', n = L.settings.teams;
+  const L = A.local, team = L.settings.mode === 'team';
+  $('locShuffle').hidden = !team;
   L.ch = L.ch || [];
   $('locNames').innerHTML = L.names.map((nm, i) => {
-    const t = L.teamOf[i] != null && L.teamOf[i] < n ? L.teamOf[i] : i % n;
+    const t = localTeam(i);
     const c = team ? E.TEAM_COLORS[t] : E.SOLO_COLORS[i];
     return `<li><button class="fbtn" data-pickch="${i}" aria-label="${i + 1}번 캐릭터 고르기">${faceHTML(L.ch[i], c, 40, String(i + 1))}</button><input id="ln${i}" data-i="${i}" maxlength="10" placeholder="${i + 1}번" value="${esc(nm)}" aria-label="${i + 1}번 이름">` +
-      (team ? `<button class="tm" data-team="${i}" style="--c:${c}">${E.TEAM_NAMES[t]}</button>` : '') + `</li>`;
+      (team ? `<button class="tm" data-team="${i}" data-color="${t}" style="--c:${c}">${E.TEAM_NAMES[t]}</button>` : '') + `</li>`;
   }).join('');
   $('locAdd').disabled = L.names.length >= 6; $('locDel').disabled = L.names.length <= 2;
 }
@@ -765,13 +807,13 @@ $('locNames').addEventListener('click', (e) => {
   const pc = e.target.closest('[data-pickch]'); if (pc) { localPick(+pc.dataset.pickch); return; }
   const b = e.target.closest('[data-team]'); if (!b) return;
   const i = +b.dataset.team, n = A.local.settings.teams;
-  const cur = A.local.teamOf[i] != null && A.local.teamOf[i] < n ? A.local.teamOf[i] : i % n;
-  A.local.teamOf[i] = (cur + 1) % n; buildLocalNames();
+  A.local.teamOf[i] = (localTeam(i) + 1) % n; buildLocalNames();
 });
 $('locAdd').addEventListener('click', () => { if (A.local.names.length < 6) { A.local.names.push(''); buildLocalNames(); } });
 $('locDel').addEventListener('click', () => { if (A.local.names.length > 2) { A.local.names.pop(); buildLocalNames(); } });
 function onLocalSet(e) {
   const kv = readSet(e); if (!kv) return;
+  if (kv[0] === 'teams' && kv[1] !== A.local.settings.teams) A.local.teamOf = [];
   A.local.settings[kv[0]] = kv[1];
   if (kv[0] === 'mode' || kv[0] === 'teams') buildLocalNames();
   renderLocal();
@@ -780,9 +822,9 @@ $('locSet').addEventListener('click', (e) => { if (e.target.closest('button')) o
 $('locSet').addEventListener('change', onLocalSet);
 $('locBack').addEventListener('click', () => { A.screen = 'start'; render(); });
 $('locStart').addEventListener('click', () => {
-  const L = A.local, n = L.settings.teams;
+  const L = A.local;
   const players = L.names.map((nm, i) => ({ id: 'L' + i, name: nm.trim() || (CHM[(L.ch || [])[i]] || {}).name || `${i + 1}번`, ch: (L.ch || [])[i] || null }));
-  const teamOf = {}; players.forEach((p, i) => { teamOf[p.id] = L.teamOf[i] != null && L.teamOf[i] < n ? L.teamOf[i] : i % n; });
+  const teamOf = {}; players.forEach((p, i) => { teamOf[p.id] = localTeam(i); });
   try { A.lg = E.newGame({ players, ...L.settings, teamOf }); } catch (err) { toast(err.message); return; }
   A.screen = 'localgame'; A.sel = { ri: 0, src: null }; render();
 });
@@ -1010,19 +1052,50 @@ function lobbyChars(ps) {
   return { taken, of };
 }
 function teamIdx(pid, i, s) { const t = A.room.teamOf && A.room.teamOf[pid]; return t >= 0 && t < s.teams ? t : i % s.teams; }
+function shuffleTeams(fromEnd) {
+  const local = A.screen === 'local' || A.screen === 'localgame';
+  const r = A.room, s = local ? A.local.settings : r && r.settings;
+  if (!s || s.mode !== 'team') return;
+  if (!local && (A.screen !== 'online' || !isHost())) return;
+  if (fromEnd) {
+    const g = G();
+    if (!g || g.win == null) return;
+  } else if (local ? A.screen !== 'local' : r.status !== 'lobby') return;
+
+  const ps = local ? A.local.names : lobbyPlayers().slice(0, 6);
+  if (ps.length < 2) { toast('2명 이상 모이면 팀을 섞을 수 있어요'); return; }
+  const current = ps.map((p, i) => local ? localTeam(i) : teamIdx(p.id, i, s));
+  const next = shuffledTeams(current, s.teams);
+  if (local) {
+    A.local.teamOf = next;
+    A.screen = 'local'; buildLocalNames(); render();
+  } else {
+    // 방장만 추첨하고, 방 문서 한 번에 전원의 배정과 대기실 복귀를 함께 저장한다.
+    commit((d) => {
+      d.teamOf = Object.fromEntries(ps.map((p, i) => [p.id, next[i]]));
+      if (fromEnd) { d.status = 'lobby'; d.game = null; }
+    });
+  }
+  toast(ps.length > s.teams ? '팀을 섞었어요!' : '한 팀에 한 명씩 배정했어요.');
+}
+$('lobShuffle').addEventListener('click', () => shuffleTeams(false));
+$('locShuffle').addEventListener('click', () => shuffleTeams(false));
+$('endShuffle').addEventListener('click', () => shuffleTeams(true));
 function renderLobby() {
   const r = A.room;
   $('lobCode').textContent = A.code || '····';
+  $('lobShuffle').hidden = !(isHost() && r.status === 'lobby' && r.settings && r.settings.mode === 'team');
   if (!r) { $('lobList').innerHTML = '<li>방 불러오는 중…</li>'; return; }
   const s = r.settings || DEF, host = isHost(), ps = lobbyPlayers();
   const lc = lobbyChars(ps);
+  $('lobShuffle').disabled = ps.length < 2;
   $('lobCount').textContent = `참가자 ${Math.min(ps.length, 6)}/6`;
   $('lobList').innerHTML = ps.map((p, i) => {
     const t = teamIdx(p.id, i, s);
     const c = s.mode === 'team' ? E.TEAM_COLORS[t] : E.SOLO_COLORS[i % 6];
     const tags = [p.id === r.host ? '방장' : '', p.id === A.me ? '나' : '', i >= 6 ? '구경' : ''].filter(Boolean).join(' · ');
     const online = A.on.nr ? `<span class="dot ${A.on.online.has(p.id) ? 'on' : ''}" title="접속 중"></span>` : '';
-    const tm = s.mode === 'team' && i < 6 ? `<button class="tm" data-pid="${esc(p.id)}" style="--c:${c}" ${host ? '' : 'disabled'}>${E.TEAM_NAMES[t]}</button>` : '';
+    const tm = s.mode === 'team' && i < 6 ? `<button class="tm" data-pid="${esc(p.id)}" data-color="${t}" style="--c:${c}" ${host ? '' : 'disabled'}>${E.TEAM_NAMES[t]}</button>` : '';
     const abTag = +s.ability ? (E.ABIL[lc.of[p.id]] ? E.ABIL[lc.of[p.id]].name : '능력 무작위') : '';
     const mon = moneyOn() && p.coins != null ? `<span class="mytag" style="color:${p.coins < 100 ? 'var(--red)' : 'var(--yel)'}">${won(p.coins)}${p.coins < 100 ? ' · 돈 부족' : ''}</span>` : '';
     return `<li>${online}${faceHTML(lc.of[p.id], c, 36, p.name)}<b>${esc(p.name)}</b><small>${[abTag, tags].filter(Boolean).join(' · ')}</small>${mon}${tm}</li>`;
@@ -1046,7 +1119,7 @@ function renderLobby() {
   }
   $('lobOver').hidden = ps.length <= 6;
   $('lobOver').textContent = '6명이 넘으면 먼저 들어온 6명만 참가하고 나머지는 구경해요.';
-  $('lobWho').textContent = host ? (s.mode === 'team' ? '팀 이름을 누르면 팀을 바꿀 수 있어요.' : '설정은 방장만 바꿀 수 있어요.') : '설정은 방장이 정해요.';
+  $('lobWho').textContent = host ? (s.mode === 'team' ? '참가자 목록에서 팀을 섞거나 팀 이름을 눌러 한 명씩 옮길 수 있어요.' : '설정은 방장만 바꿀 수 있어요.') : '설정은 방장이 정해요.';
   $('lobSet').innerHTML = settingsHTML(s, !host);
   $('shareBtn').hidden = A.on.kind !== 'supabase';
   $('startBtn').hidden = !host; $('lobWait').hidden = host;
@@ -1058,7 +1131,11 @@ function renderLobby() {
 function onLobbySet(e) {
   if (!isHost()) return;
   const kv = readSet(e); if (!kv) return;
-  commit((d) => { d.settings = { ...DEF, ...d.settings, [kv[0]]: kv[1] }; });
+  commit((d) => {
+    // 기존 배정이 남으면 2팀에서 3팀으로 바꿔도 황팀이 비게 된다.
+    if (kv[0] === 'teams' && kv[1] !== d.settings.teams) d.teamOf = {};
+    d.settings = { ...DEF, ...d.settings, [kv[0]]: kv[1] };
+  });
 }
 $('lobSet').addEventListener('click', (e) => { if (e.target.closest('button')) onLobbySet(e); });
 $('lobSet').addEventListener('change', onLobbySet);
@@ -1106,7 +1183,10 @@ $('startBtn').addEventListener('click', () => {
   const s = A.room.settings || DEF;
   const teamOf = {}; ps.forEach((p, i) => { teamOf[p.id] = teamIdx(p.id, i, s); });
   let g; try { g = E.newGame({ players: ps, ...s, teamOf }); } catch (err) { toast(err.message); return; }
-  commit((d) => { d.status = 'playing'; d.game = g; });
+  commit((d) => {
+    if (s.mode === 'team') d.teamOf = teamOf;
+    d.status = 'playing'; d.game = g;
+  });
 });
 
 // ---------- 게임 ----------
@@ -1254,6 +1334,8 @@ function renderEnd(g, local, anim) {
   $('peekBar').hidden = !(over && peek);
   if (!over) { if (A.peek) A.peek = null; return; }
   const team = g.settings.mode === 'team', ws = g.sides[g.win];
+  $('endShuffle').hidden = !team || (!local && (!isHost() || lobbyPlayers().length < 2));
+  $('endShuffle').textContent = local ? '팀 섞고 설정으로' : '팀 섞고 대기실로';
   $('winT').textContent = ws.name + ' 승리!';
   $('winF').innerHTML = team
     ? ws.members.map((m) => faceHTML(g.players[m].ch, ws.color, 64, g.players[m].name)).join('')
@@ -1670,8 +1752,8 @@ $('againBtn').addEventListener('click', () => {
   const g = G(); if (!g) return;
   const players = g.players.map((p) => ({ id: p.id, name: p.name, ch: p.ch || null }));
   if (A.screen === 'localgame') {
-    const L = A.local, n = L.settings.teams, teamOf = {};
-    players.forEach((p, i) => { teamOf[p.id] = L.teamOf[i] != null && L.teamOf[i] < n ? L.teamOf[i] : i % n; });
+    const L = A.local, teamOf = {};
+    players.forEach((p, i) => { teamOf[p.id] = localTeam(i); });
     A.lg = E.newGame({ players, ...L.settings, teamOf }); render();
   } else {
     // 온라인: 다 같이 수락하면 시작 (수락/취소 토글)
